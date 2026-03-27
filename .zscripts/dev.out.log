@@ -215,3 +215,14 @@ Read more: https://nextjs.org/docs/app/api-reference/config/next-config-js/allow
 ✓ Compiled in 170ms
 ✓ Compiled in 200ms
 ✓ Compiled in 187ms
+ GET / 200 in 202ms (compile: 39ms, render: 163ms)
+ GET / 200 in 77ms (compile: 5ms, render: 73ms)
+✓ Compiled in 219ms
+✓ Compiled in 125ms
+✓ Compiled in 187ms
+✓ Compiled in 141ms
+✓ Compiled in 132ms
+✓ Compiled in 123ms
+ GET / 200 in 64ms (compile: 34ms, render: 30ms)
+✓ Compiled in 129ms
+✓ Compiled in 130ms

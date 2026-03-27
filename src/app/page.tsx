@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useMemo, useCallback } from 'react'
+import { useState, useEffect, useMemo, useCallback, createContext, useContext } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   Bot,
@@ -41,9 +41,137 @@ import {
   Cpu,
   Globe,
   Lock,
+  Loader2,
   type LucideIcon
 } from 'lucide-react'
 import Image from 'next/image'
+
+// ============ STRIPE CHECKOUT CONTEXT ============
+const StripeCheckoutContext = createContext<{
+  isOpen: boolean;
+  openCheckout: () => void;
+  closeCheckout: () => void;
+}>({
+  isOpen: false,
+  openCheckout: () => {},
+  closeCheckout: () => {},
+});
+
+function useStripeCheckout() {
+  return useContext(StripeCheckoutContext);
+}
+
+// ============ STRIPE CHECKOUT MODAL ============
+const STRIPE_CHECKOUT_URL = 'https://buy.stripe.com/cNi4gzdSq7Zkflo2QX1B607';
+
+function StripeCheckoutModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    if (isOpen) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = 'unset';
+    }
+    return () => {
+      document.body.style.overflow = 'unset';
+    };
+  }, [isOpen]);
+
+  // Reset loading state when modal closes
+  useEffect(() => {
+    if (!isOpen) {
+      const timer = setTimeout(() => setIsLoading(true), 300);
+      return () => clearTimeout(timer);
+    }
+  }, [isOpen]);
+
+  const handleIframeLoad = () => {
+    setIsLoading(false);
+  };
+
+  return (
+    <AnimatePresence>
+      {isOpen && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.3 }}
+          className="fixed inset-0 z-[100] flex items-center justify-center p-2 sm:p-4"
+          onClick={onClose}
+        >
+          {/* Backdrop */}
+          <div className="absolute inset-0 bg-black/90 backdrop-blur-md" />
+          
+          {/* Modal Container */}
+          <motion.div
+            initial={{ opacity: 0, scale: 0.95, y: 20 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.95, y: 20 }}
+            transition={{ duration: 0.3, ease: "easeOut" }}
+            className="relative w-full max-w-4xl h-[90vh] sm:h-[85vh] bg-slate-900 rounded-2xl shadow-2xl overflow-hidden border border-slate-700/50"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Header */}
+            <div className="absolute top-0 left-0 right-0 z-10 flex items-center justify-between px-4 sm:px-6 py-3 sm:py-4 bg-gradient-to-b from-slate-900 via-slate-900/95 to-transparent">
+              <div className="flex items-center gap-3">
+                <div className="w-8 h-8 sm:w-10 sm:h-10 relative">
+                  <Image
+                    src="/logo.jpg"
+                    alt="NexTrustX"
+                    fill
+                    className="rounded-full"
+                  />
+                </div>
+                <div>
+                  <h3 className="text-white font-bold text-sm sm:text-base">Checkout Seguro</h3>
+                  <p className="text-slate-400 text-xs">NexTrustX Flow - €5.00</p>
+                </div>
+              </div>
+              <button
+                onClick={onClose}
+                className="p-2 hover:bg-slate-800 rounded-lg transition-colors group"
+                aria-label="Fechar checkout"
+              >
+                <X className="w-5 h-5 text-slate-400 group-hover:text-white transition-colors" />
+              </button>
+            </div>
+
+            {/* Loading State */}
+            {isLoading && (
+              <div className="absolute inset-0 flex flex-col items-center justify-center bg-slate-900 z-5">
+                <motion.div
+                  animate={{ rotate: 360 }}
+                  transition={{ duration: 1, repeat: Infinity, ease: "linear" }}
+                >
+                  <Loader2 className="w-10 h-10 sm:w-12 sm:h-12 text-blue-500" />
+                </motion.div>
+                <p className="mt-4 text-slate-400 text-sm sm:text-base">A carregar checkout seguro...</p>
+              </div>
+            )}
+
+            {/* Stripe Checkout iframe */}
+            <iframe
+              src={STRIPE_CHECKOUT_URL}
+              className="w-full h-full border-0"
+              onLoad={handleIframeLoad}
+              title="Stripe Checkout"
+              style={{ paddingTop: '60px' }}
+              sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation"
+            />
+
+            {/* Security Badge */}
+            <div className="absolute bottom-0 left-0 right-0 z-10 flex items-center justify-center gap-2 px-4 py-3 bg-gradient-to-t from-slate-900 via-slate-900/95 to-transparent">
+              <Shield className="w-4 h-4 text-green-500" />
+              <span className="text-slate-400 text-xs sm:text-sm">Pagamento 100% seguro processado por Stripe</span>
+            </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
 
 // ============ TYPES ============
 interface Node {
@@ -204,6 +332,8 @@ function AnimatedNodesBackground() {
 
 // ============ HERO SECTION ============
 function HeroSection() {
+  const { openCheckout } = useStripeCheckout();
+  
   return (
     <section className="relative min-h-screen flex items-center justify-center px-4 py-16 sm:py-20">
       <div className="max-w-6xl mx-auto text-center relative z-10 w-full">
@@ -305,10 +435,8 @@ function HeroSection() {
           transition={{ delay: 0.6, duration: 0.8 }}
           className="flex flex-col items-center"
         >
-          <motion.a
-            href="https://buy.stripe.com/cNi4gzdSq7Zkflo2QX1B607"
-            target="_blank"
-            rel="noopener noreferrer"
+          <motion.button
+            onClick={openCheckout}
             whileHover={{ scale: 1.05 }}
             whileTap={{ scale: 0.98 }}
             className="relative group w-full sm:w-auto"
@@ -319,7 +447,7 @@ function HeroSection() {
               transition={{ duration: 2, repeat: Infinity }}
             />
             <motion.div
-              className="relative px-6 sm:px-8 py-3 sm:py-4 bg-gradient-to-r from-blue-600 to-purple-600 rounded-xl text-white font-bold text-base sm:text-lg flex items-center justify-center gap-2 sm:gap-3 shadow-2xl touch-manipulation"
+              className="relative px-6 sm:px-8 py-3 sm:py-4 bg-gradient-to-r from-blue-600 to-purple-600 rounded-xl text-white font-bold text-base sm:text-lg flex items-center justify-center gap-2 sm:gap-3 shadow-2xl touch-manipulation cursor-pointer"
               animate={{ boxShadow: ['0 0 20px rgba(59, 130, 246, 0.5)', '0 0 40px rgba(139, 92, 246, 0.5)', '0 0 20px rgba(59, 130, 246, 0.5)'] }}
               transition={{ duration: 2, repeat: Infinity }}
             >
@@ -327,7 +455,7 @@ function HeroSection() {
               <span className="whitespace-nowrap">Desbloquear Acesso - €5.00</span>
               <ChevronRight className="w-4 h-4 sm:w-5 sm:h-5 group-hover:translate-x-1 transition-transform" />
             </motion.div>
-          </motion.a>
+          </motion.button>
           
           <p className="mt-3 sm:mt-4 text-slate-500 text-xs sm:text-sm flex items-center gap-2">
             <Shield className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
@@ -557,6 +685,8 @@ function UseCasesSection() {
 
 // ============ PRICING SECTION ============
 function PricingSection() {
+  const { openCheckout } = useStripeCheckout();
+  
   const features = [
     { icon: Database, text: '4.300+ Workflows Premium' },
     { icon: Clock, text: 'Acesso Vitalício' },
@@ -632,10 +762,8 @@ function PricingSection() {
             </div>
             
             {/* CTA Button */}
-            <motion.a
-              href="https://buy.stripe.com/cNi4gzdSq7Zkflo2QX1B607"
-              target="_blank"
-              rel="noopener noreferrer"
+            <motion.button
+              onClick={openCheckout}
               whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.98 }}
               className="block w-full"
@@ -646,13 +774,13 @@ function PricingSection() {
                   animate={{ opacity: [0.4, 0.7, 0.4] }}
                   transition={{ duration: 2, repeat: Infinity }}
                 />
-                <div className="relative px-6 sm:px-8 py-4 sm:py-5 bg-gradient-to-r from-blue-600 to-purple-600 rounded-xl text-white font-bold text-base sm:text-lg md:text-xl flex items-center justify-center gap-2 sm:gap-3 touch-manipulation">
+                <div className="relative px-6 sm:px-8 py-4 sm:py-5 bg-gradient-to-r from-blue-600 to-purple-600 rounded-xl text-white font-bold text-base sm:text-lg md:text-xl flex items-center justify-center gap-2 sm:gap-3 touch-manipulation cursor-pointer">
                   <Sparkles className="w-5 h-5 sm:w-6 sm:h-6" />
                   <span className="text-center">Obter os 4.300+ Workflows</span>
                   <ChevronRight className="w-5 h-5 sm:w-6 sm:h-6 group-hover:translate-x-1 transition-transform hidden sm:block" />
                 </div>
               </div>
-            </motion.a>
+            </motion.button>
             
             {/* Note */}
             <p className="mt-4 sm:mt-6 text-center text-slate-400 text-xs sm:text-sm flex items-center justify-center gap-2 flex-wrap">
@@ -1176,19 +1304,29 @@ function Footer() {
 
 // ============ MAIN PAGE ============
 export default function Home() {
+  const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
+
+  const openCheckout = useCallback(() => setIsCheckoutOpen(true), []);
+  const closeCheckout = useCallback(() => setIsCheckoutOpen(false), []);
+
   return (
-    <main className="relative min-h-screen flex flex-col bg-[#0F172A]">
-      <AnimatedNodesBackground />
-      
-      <div className="relative z-10 flex-1">
-        <HeroSection />
-        <EcosystemSection />
-        <UseCasesSection />
-        <VideoSection />
-        <PricingSection />
-      </div>
-      
-      <Footer />
-    </main>
+    <StripeCheckoutContext.Provider value={{ isOpen: isCheckoutOpen, openCheckout, closeCheckout }}>
+      <main className="relative min-h-screen flex flex-col bg-[#0F172A]">
+        <AnimatedNodesBackground />
+        
+        <div className="relative z-10 flex-1">
+          <HeroSection />
+          <EcosystemSection />
+          <UseCasesSection />
+          <VideoSection />
+          <PricingSection />
+        </div>
+        
+        <Footer />
+        
+        {/* Stripe Checkout Modal */}
+        <StripeCheckoutModal isOpen={isCheckoutOpen} onClose={closeCheckout} />
+      </main>
+    </StripeCheckoutContext.Provider>
   )
 }
