@@ -226,3 +226,27 @@ Read more: https://nextjs.org/docs/app/api-reference/config/next-config-js/allow
  GET / 200 in 64ms (compile: 34ms, render: 30ms)
 ✓ Compiled in 129ms
 ✓ Compiled in 130ms
+ GET / 200 in 172ms (compile: 35ms, render: 137ms)
+✓ Compiled in 200ms
+✓ Compiled in 108ms
+✓ Compiled in 122ms
+✓ Compiled in 111ms
+⚠ Fast Refresh had to perform a full reload due to a runtime error.
+⨯ ReferenceError: useRef is not defined
+    at StripeCheckoutModal (src/app/page.tsx:67:29)
+  65 |
+  66 | function StripeCheckoutModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
+> 67 |   const checkoutWindowRef = useRef<Window | null>(null);
+     |                             ^
+  68 |
+  69 |   const openStripeCheckout = useCallback(() => {
+  70 |     // Open Stripe checkout in a new centered popup window {
+  digest: '1868183396'
+}
+ GET / 500 in 224ms (compile: 39ms, render: 186ms)
+✓ Compiled in 124ms
+⚠ Fast Refresh had to perform a full reload due to a runtime error.
+ GET / 200 in 147ms (compile: 30ms, render: 117ms)
+✓ Compiled in 122ms
+✓ Compiled in 133ms
+✓ Compiled in 118ms

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useMemo, useCallback, createContext, useContext } from 'react'
+import { useState, useEffect, useMemo, useCallback, createContext, useContext, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   Bot,
@@ -41,7 +41,6 @@ import {
   Cpu,
   Globe,
   Lock,
-  Loader2,
   type LucideIcon
 } from 'lucide-react'
 import Image from 'next/image'
@@ -65,30 +64,72 @@ function useStripeCheckout() {
 const STRIPE_CHECKOUT_URL = 'https://buy.stripe.com/cNi4gzdSq7Zkflo2QX1B607';
 
 function StripeCheckoutModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
-  const [isLoading, setIsLoading] = useState(true);
+  const checkoutWindowRef = useRef<Window | null>(null);
+
+  // Open Stripe checkout popup
+  const openStripeCheckout = () => {
+    const width = 500;
+    const height = 700;
+    const left = window.screenX + (window.outerWidth - width) / 2;
+    const top = window.screenY + (window.outerHeight - height) / 2;
+    
+    const popup = window.open(
+      STRIPE_CHECKOUT_URL,
+      'StripeCheckout',
+      `width=${width},height=${height},left=${left},top=${top},scrollbars=yes,resizable=yes`
+    );
+    
+    checkoutWindowRef.current = popup;
+  };
+
+  // Focus existing popup or open new one
+  const focusOrOpenCheckout = () => {
+    if (checkoutWindowRef.current && !checkoutWindowRef.current.closed) {
+      checkoutWindowRef.current.focus();
+    } else {
+      openStripeCheckout();
+    }
+  };
 
   useEffect(() => {
     if (isOpen) {
       document.body.style.overflow = 'hidden';
+      // Open popup on initial mount
+      if (!checkoutWindowRef.current || checkoutWindowRef.current.closed) {
+        openStripeCheckout();
+      }
+      
+      // Check if popup was closed
+      const checkClosed = setInterval(() => {
+        if (checkoutWindowRef.current?.closed) {
+          clearInterval(checkClosed);
+          checkoutWindowRef.current = null;
+        }
+      }, 500);
+      
+      return () => {
+        clearInterval(checkClosed);
+        document.body.style.overflow = 'unset';
+      };
     } else {
       document.body.style.overflow = 'unset';
+      if (checkoutWindowRef.current && !checkoutWindowRef.current.closed) {
+        checkoutWindowRef.current.close();
+        checkoutWindowRef.current = null;
+      }
     }
-    return () => {
-      document.body.style.overflow = 'unset';
-    };
   }, [isOpen]);
 
-  // Reset loading state when modal closes
+  // Handle payment success callback (if needed)
   useEffect(() => {
-    if (!isOpen) {
-      const timer = setTimeout(() => setIsLoading(true), 300);
-      return () => clearTimeout(timer);
-    }
-  }, [isOpen]);
-
-  const handleIframeLoad = () => {
-    setIsLoading(false);
-  };
+    const handleMessage = (event: MessageEvent) => {
+      if (event.data?.type === 'stripe-payment-success') {
+        onClose();
+      }
+    };
+    window.addEventListener('message', handleMessage);
+    return () => window.removeEventListener('message', handleMessage);
+  }, [onClose]);
 
   return (
     <AnimatePresence>
@@ -98,73 +139,89 @@ function StripeCheckoutModal({ isOpen, onClose }: { isOpen: boolean; onClose: ()
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.3 }}
-          className="fixed inset-0 z-[100] flex items-center justify-center p-2 sm:p-4"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-4"
           onClick={onClose}
         >
           {/* Backdrop */}
-          <div className="absolute inset-0 bg-black/90 backdrop-blur-md" />
+          <div className="absolute inset-0 bg-black/80 backdrop-blur-sm" />
           
-          {/* Modal Container */}
+          {/* Modal */}
           <motion.div
             initial={{ opacity: 0, scale: 0.95, y: 20 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 20 }}
             transition={{ duration: 0.3, ease: "easeOut" }}
-            className="relative w-full max-w-4xl h-[90vh] sm:h-[85vh] bg-slate-900 rounded-2xl shadow-2xl overflow-hidden border border-slate-700/50"
+            className="relative w-full max-w-md bg-slate-900 rounded-2xl shadow-2xl overflow-hidden border border-slate-700/50 p-6 sm:p-8"
             onClick={(e) => e.stopPropagation()}
           >
-            {/* Header */}
-            <div className="absolute top-0 left-0 right-0 z-10 flex items-center justify-between px-4 sm:px-6 py-3 sm:py-4 bg-gradient-to-b from-slate-900 via-slate-900/95 to-transparent">
-              <div className="flex items-center gap-3">
-                <div className="w-8 h-8 sm:w-10 sm:h-10 relative">
-                  <Image
-                    src="/logo.jpg"
-                    alt="NexTrustX"
-                    fill
-                    className="rounded-full"
-                  />
-                </div>
-                <div>
-                  <h3 className="text-white font-bold text-sm sm:text-base">Checkout Seguro</h3>
-                  <p className="text-slate-400 text-xs">NexTrustX Flow - €5.00</p>
-                </div>
+            {/* Logo */}
+            <div className="flex justify-center mb-6">
+              <div className="w-16 h-16 sm:w-20 sm:h-20 relative">
+                <Image
+                  src="/logo.jpg"
+                  alt="NexTrustX"
+                  fill
+                  className="rounded-full"
+                />
               </div>
-              <button
-                onClick={onClose}
-                className="p-2 hover:bg-slate-800 rounded-lg transition-colors group"
-                aria-label="Fechar checkout"
-              >
-                <X className="w-5 h-5 text-slate-400 group-hover:text-white transition-colors" />
-              </button>
             </div>
 
-            {/* Loading State */}
-            {isLoading && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center bg-slate-900 z-5">
-                <motion.div
-                  animate={{ rotate: 360 }}
-                  transition={{ duration: 1, repeat: Infinity, ease: "linear" }}
-                >
-                  <Loader2 className="w-10 h-10 sm:w-12 sm:h-12 text-blue-500" />
-                </motion.div>
-                <p className="mt-4 text-slate-400 text-sm sm:text-base">A carregar checkout seguro...</p>
+            {/* Content */}
+            <div className="text-center">
+              <h3 className="text-xl sm:text-2xl font-bold text-white mb-2">
+                Checkout Aberto
+              </h3>
+              <p className="text-slate-400 mb-6 text-sm sm:text-base">
+                A janela de pagamento foi aberta. Complete a sua compra na janela do Stripe.
+              </p>
+
+              {/* Product Info */}
+              <div className="bg-slate-800/50 rounded-xl p-4 mb-6">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-slate-400 text-sm">Produto</span>
+                  <span className="text-white font-medium">NexTrustX Flow</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-400 text-sm">Total</span>
+                  <span className="text-2xl font-bold bg-gradient-to-r from-blue-400 to-purple-400 bg-clip-text text-transparent">€5.00</span>
+                </div>
               </div>
-            )}
 
-            {/* Stripe Checkout iframe */}
-            <iframe
-              src={STRIPE_CHECKOUT_URL}
-              className="w-full h-full border-0"
-              onLoad={handleIframeLoad}
-              title="Stripe Checkout"
-              style={{ paddingTop: '60px' }}
-              sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation"
-            />
+              {/* Status */}
+              <div className="flex items-center justify-center gap-2 text-green-400 mb-6">
+                <motion.div
+                  animate={{ scale: [1, 1.2, 1] }}
+                  transition={{ duration: 1.5, repeat: Infinity }}
+                >
+                  <Shield className="w-5 h-5" />
+                </motion.div>
+                <span className="text-sm">Pagamento 100% seguro via Stripe</span>
+              </div>
 
-            {/* Security Badge */}
-            <div className="absolute bottom-0 left-0 right-0 z-10 flex items-center justify-center gap-2 px-4 py-3 bg-gradient-to-t from-slate-900 via-slate-900/95 to-transparent">
-              <Shield className="w-4 h-4 text-green-500" />
-              <span className="text-slate-400 text-xs sm:text-sm">Pagamento 100% seguro processado por Stripe</span>
+              {/* Actions */}
+              <div className="space-y-3">
+                <button
+                  onClick={focusOrOpenCheckout}
+                  className="w-full py-3 px-4 bg-gradient-to-r from-blue-600 to-purple-600 text-white font-semibold rounded-xl hover:from-blue-500 hover:to-purple-500 transition-all"
+                >
+                  Abrir Janela de Pagamento
+                </button>
+                
+                <button
+                  onClick={onClose}
+                  className="w-full py-3 px-4 bg-slate-800 text-slate-300 font-medium rounded-xl hover:bg-slate-700 transition-colors"
+                >
+                  Fechar
+                </button>
+              </div>
+
+              {/* Help */}
+              <p className="mt-4 text-slate-500 text-xs">
+                Problemas com o checkout?{' '}
+                <a href="mailto:support@nextrustx.com" className="text-blue-400 hover:underline">
+                  Contacte-nos
+                </a>
+              </p>
             </div>
           </motion.div>
         </motion.div>
