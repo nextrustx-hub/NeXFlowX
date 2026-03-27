@@ -1,0 +1,27 @@
+{
+  "name": "NexTrustX Flow",
+  "short_name": "NexTrustX",
+  "description": "O Maior Arsenal de Automação n8n - 4.300+ Workflows Premium",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0F172A",
+  "theme_color": "#3B82F6",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/logo.jpg",
+      "sizes": "192x192",
+      "type": "image/jpeg",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/logo.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": ["business", "productivity", "utilities"],
+  "lang": "pt",
+  "dir": "ltr"
+}
