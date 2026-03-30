@@ -539,52 +539,59 @@ export default function Home() {
               </p>
             </motion.div>
 
-            {/* 3 Enterprise Case Studies */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6 mb-12">
-              {[
-                {
-                  icon: RefreshCw,
-                  gradient: "from-emerald-600 to-emerald-500",
-                  title: t("enterprise.cases.supply.title"),
-                  desc: t("enterprise.cases.supply.desc"),
-                  tags: (t("enterprise.cases.supply.tags") as unknown as string[]),
-                },
-                {
-                  icon: GitBranch,
-                  gradient: "from-purple-600 to-pink-500",
-                  title: t("enterprise.cases.multivendor.title"),
-                  desc: t("enterprise.cases.multivendor.desc"),
-                  tags: (t("enterprise.cases.multivendor.tags") as unknown as string[]),
-                },
-                {
-                  icon: Database,
-                  gradient: "from-green-600 to-emerald-500",
-                  title: t("enterprise.cases.database.title"),
-                  desc: t("enterprise.cases.database.desc"),
-                  tags: (t("enterprise.cases.database.tags") as unknown as string[]),
-                },
-              ].map((cs, index) => (
+            {/* Sectorial Solutions Sub-heading */}
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ duration: 0.6 }}
+              className="text-center mb-10"
+            >
+              <h3 className="text-2xl sm:text-3xl font-bold text-white mb-2">{t("enterprise.cardsTitle")}</h3>
+              <p className="text-slate-400 text-sm sm:text-base max-w-2xl mx-auto">{t("enterprise.cardsSubtitle")}</p>
+            </motion.div>
+
+            {/* 21 Sectorial Solution Cards Grid */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-5 mb-12">
+              {(t("enterprise.cards") as unknown as { title: string; pain: string; benefits: string[]; image: string }[]).map((card, index) => (
                 <motion.div
-                  key={cs.title}
+                  key={card.title}
                   initial={{ opacity: 0, y: 30 }}
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true }}
-                  transition={{ delay: index * 0.15, duration: 0.6 }}
-                  whileHover={{ y: -4 }}
+                  transition={{ delay: Math.min(index * 0.05, 0.5), duration: 0.5 }}
+                  whileHover={{ y: -6 }}
                   className="group"
                 >
-                  <div className="glass glass-hover rounded-2xl p-6 h-full flex flex-col">
-                    <div className={`w-12 h-12 rounded-xl bg-gradient-to-r ${cs.gradient} flex items-center justify-center mb-4`}>
-                      <cs.icon className="w-6 h-6 text-white" />
+                  <div className="glass glass-hover rounded-2xl overflow-hidden h-full flex flex-col">
+                    {/* Card Image */}
+                    <div className="relative h-36 w-full overflow-hidden">
+                      <Image
+                        src={card.image}
+                        alt={card.title}
+                        fill
+                        className="object-cover transition-transform duration-500 group-hover:scale-110"
+                        sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-[#060B18] via-[#060B18]/40 to-transparent" />
                     </div>
-                    <h3 className="text-lg font-bold text-white mb-3">{cs.title}</h3>
-                    <p className="text-slate-400 text-sm leading-relaxed mb-4 flex-1">{cs.desc}</p>
-                    <div className="flex flex-wrap gap-2">
-                      {cs.tags.map((tag) => (
-                        <span key={tag} className="px-2.5 py-1 text-xs bg-white/5 text-slate-300 rounded-full">
-                          {tag}
-                        </span>
-                      ))}
+
+                    {/* Card Content */}
+                    <div className="p-4 sm:p-5 flex flex-col flex-1">
+                      <h4 className="text-sm sm:text-base font-bold text-white mb-2 leading-snug group-hover:text-emerald-300 transition-colors">
+                        {card.title}
+                      </h4>
+                      <p className="text-slate-500 text-xs leading-relaxed mb-3 line-clamp-2">{card.pain}</p>
+
+                      {/* Benefits */}
+                      <ul className="space-y-1.5 mt-auto">
+                        {card.benefits.map((benefit: string, i: number) => (
+                          <li key={i} className="flex items-start gap-2 text-xs text-slate-400">
+                            <CheckCircle className="w-3.5 h-3.5 text-emerald-400 flex-shrink-0 mt-0.5" />
+                            <span className="leading-relaxed">{benefit}</span>
+                          </li>
+                        ))}
+                      </ul>
                     </div>
                   </div>
                 </motion.div>
