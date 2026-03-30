@@ -1,1389 +1,1333 @@
-'use client'
+"use client"
 
-import { useState, useEffect, useMemo, useCallback, createContext, useContext, useRef } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
+import { useState, useEffect } from "react"
+import { motion, AnimatePresence } from "framer-motion"
+import Image from "next/image"
+import { useI18n } from "@/lib/i18n/context"
 import {
   Bot,
   MessageSquare,
   ShoppingCart,
   Cloud,
   Search,
-  Send,
-  ShoppingCart as Shopify,
   Calendar,
   GitBranch,
   Sparkles,
   Zap,
   Shield,
-  CheckCircle2,
-  ExternalLink,
-  Mail,
-  MapPin,
-  Building2,
-  FileText,
-  RefreshCw,
+  CheckCircle,
   X,
-  Play,
   Star,
   Users,
   Clock,
   Download,
-  ChevronRight,
-  Brain,
   Database,
-  Webhook,
-  Github,
-  MessageCircle,
-  Bell,
-  FileSpreadsheet,
-  CreditCard,
-  TrendingUp,
-  Cpu,
-  Globe,
+  FileText,
+  RefreshCw,
+  ArrowRight,
+  Menu,
+  Mail,
+  MapPin,
   Lock,
-  type LucideIcon
-} from 'lucide-react'
-import Image from 'next/image'
+  Globe,
+  CreditCard,
+  type LucideIcon,
+} from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
 
-// ============ STRIPE CHECKOUT CONTEXT ============
-const StripeCheckoutContext = createContext<{
-  isOpen: boolean;
-  openCheckout: () => void;
-  closeCheckout: () => void;
-}>({
-  isOpen: false,
-  openCheckout: () => {},
-  closeCheckout: () => {},
-});
+// ============ CONSTANTS ============
 
-function useStripeCheckout() {
-  return useContext(StripeCheckoutContext);
+const STRIPE_URL = "https://buy.stripe.com/cNi4gzdSq7Zkflo2QX1B607"
+
+// ============ HELPERS ============
+
+function scrollToSection(id: string) {
+  const el = document.getElementById(id)
+  if (el) {
+    el.scrollIntoView({ behavior: "smooth", block: "start" })
+  }
 }
 
-// ============ STRIPE CHECKOUT MODAL ============
-const STRIPE_CHECKOUT_URL = 'https://buy.stripe.com/cNi4gzdSq7Zkflo2QX1B607';
+// ============ MAIN PAGE ============
 
-function StripeCheckoutModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
-  const checkoutWindowRef = useRef<Window | null>(null);
+export default function Home() {
+  const { t, language, setLanguage } = useI18n()
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [activeModal, setActiveModal] = useState<"terms" | "privacy" | "refund" | null>(null)
 
-  // Open Stripe checkout popup
-  const openStripeCheckout = () => {
-    const width = 500;
-    const height = 700;
-    const left = window.screenX + (window.outerWidth - width) / 2;
-    const top = window.screenY + (window.outerHeight - height) / 2;
-    
-    const popup = window.open(
-      STRIPE_CHECKOUT_URL,
-      'StripeCheckout',
-      `width=${width},height=${height},left=${left},top=${top},scrollbars=yes,resizable=yes`
-    );
-    
-    checkoutWindowRef.current = popup;
-  };
-
-  // Focus existing popup or open new one
-  const focusOrOpenCheckout = () => {
-    if (checkoutWindowRef.current && !checkoutWindowRef.current.closed) {
-      checkoutWindowRef.current.focus();
-    } else {
-      openStripeCheckout();
-    }
-  };
-
+  // Lock body scroll when any modal is open
   useEffect(() => {
-    if (isOpen) {
-      document.body.style.overflow = 'hidden';
-      // Open popup on initial mount
-      if (!checkoutWindowRef.current || checkoutWindowRef.current.closed) {
-        openStripeCheckout();
-      }
-      
-      // Check if popup was closed
-      const checkClosed = setInterval(() => {
-        if (checkoutWindowRef.current?.closed) {
-          clearInterval(checkClosed);
-          checkoutWindowRef.current = null;
-        }
-      }, 500);
-      
-      return () => {
-        clearInterval(checkClosed);
-        document.body.style.overflow = 'unset';
-      };
+    if (activeModal) {
+      document.body.style.overflow = "hidden"
     } else {
-      document.body.style.overflow = 'unset';
-      if (checkoutWindowRef.current && !checkoutWindowRef.current.closed) {
-        checkoutWindowRef.current.close();
-        checkoutWindowRef.current = null;
-      }
+      document.body.style.overflow = "unset"
     }
-  }, [isOpen]);
+    return () => {
+      document.body.style.overflow = "unset"
+    }
+  }, [activeModal])
 
-  // Handle payment success callback (if needed)
-  useEffect(() => {
-    const handleMessage = (event: MessageEvent) => {
-      if (event.data?.type === 'stripe-payment-success') {
-        onClose();
-      }
-    };
-    window.addEventListener('message', handleMessage);
-    return () => window.removeEventListener('message', handleMessage);
-  }, [onClose]);
+  // ---- Data derived from translations ----
+  const allTags = (t("library.tags") as unknown as string[])
+  const ecosystemCategories: { title: string; icon: LucideIcon; gradient: string; tags: string[] }[] = [
+    { title: t("library.categories.ai"), icon: Bot, gradient: "from-emerald-500 to-emerald-400", tags: allTags.slice(0, 5) },
+    { title: t("library.categories.comms"), icon: MessageSquare, gradient: "from-purple-500 to-pink-400", tags: allTags.slice(5, 10) },
+    { title: t("library.categories.crm"), icon: ShoppingCart, gradient: "from-green-500 to-emerald-400", tags: allTags.slice(10, 15) },
+    { title: t("library.categories.cloud"), icon: Cloud, gradient: "from-orange-500 to-amber-400", tags: allTags.slice(15, 20) },
+    { title: t("library.categories.productivity"), icon: FileText, gradient: "from-rose-500 to-red-400", tags: allTags.slice(20, 25) },
+  ]
+
+  const useCaseData: { title: string; desc: string; icon: LucideIcon; tags: string[]; gradient: string }[] = [
+    { title: t("library.useCases.researcher.title"), desc: t("library.useCases.researcher.desc"), icon: Search, tags: ["Telegram", "OpenAI", "Google", "Notion"], gradient: "from-emerald-600 to-emerald-500" },
+    { title: t("library.useCases.sales.title"), desc: t("library.useCases.sales.desc"), icon: Sparkles, tags: ["Shopify", "HubSpot", "CRM"], gradient: "from-green-600 to-emerald-500" },
+    { title: t("library.useCases.assistant.title"), desc: t("library.useCases.assistant.desc"), icon: Calendar, tags: ["Calendly", "Notion", "Automation"], gradient: "from-purple-600 to-pink-500" },
+    { title: t("library.useCases.devops.title"), desc: t("library.useCases.devops.desc"), icon: GitBranch, tags: ["GitHub", "Slack", "DevOps"], gradient: "from-orange-600 to-amber-500" },
+  ]
+
+  // ---- Nav links ----
+  const navLinks = [
+    { label: t("header.library"), target: "library" },
+    { label: t("header.enterprise"), target: "enterprise" },
+    { label: t("header.academy"), target: "academy" },
+  ]
 
   return (
-    <AnimatePresence>
-      {isOpen && (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.3 }}
-          className="fixed inset-0 z-[100] flex items-center justify-center p-4"
-          onClick={onClose}
-        >
-          {/* Backdrop */}
-          <div className="absolute inset-0 bg-black/80 backdrop-blur-sm" />
-          
-          {/* Modal */}
-          <motion.div
-            initial={{ opacity: 0, scale: 0.95, y: 20 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95, y: 20 }}
-            transition={{ duration: 0.3, ease: "easeOut" }}
-            className="relative w-full max-w-md bg-slate-900 rounded-2xl shadow-2xl overflow-hidden border border-slate-700/50 p-6 sm:p-8"
-            onClick={(e) => e.stopPropagation()}
+    <div className="flex min-h-screen flex-col bg-[#060B18] text-white overflow-x-hidden">
+
+      {/* ==================== HEADER ==================== */}
+      <header className="fixed top-0 left-0 right-0 z-50 bg-[#060B18]/80 backdrop-blur-xl border-b border-white/5">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
+          {/* Logo + Brand */}
+          <div className="flex items-center gap-2">
+            <Image src="/logo.jpg" alt="NexTrustX" width={32} height={32} className="rounded-full" />
+            <span className="text-lg font-bold tracking-tight">NexTrustX</span>
+          </div>
+
+          {/* Desktop Nav */}
+          <nav className="hidden md:flex items-center gap-6">
+            {navLinks.map((link) => (
+              <button
+                key={link.target}
+                onClick={() => scrollToSection(link.target)}
+                className="text-sm text-slate-300 hover:text-emerald-400 transition-colors min-h-[44px] flex items-center"
+              >
+                {link.label}
+              </button>
+            ))}
+          </nav>
+
+          {/* Desktop Right */}
+          <div className="hidden md:flex items-center gap-3">
+            <Button
+              variant="ghost"
+              size="sm"
+              className="text-slate-300 hover:text-white hover:bg-white/5"
+              onClick={() => setLanguage(language === "en" ? "pt" : "en")}
+            >
+              <Globe className="mr-1.5 h-4 w-4" />
+              {t("header.langLabel")}
+            </Button>
+            <Button
+              size="sm"
+              className="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold rounded-lg transition-all duration-200"
+              style={{ boxShadow: "0 0 15px rgba(16, 185, 129, 0.3)" }}
+              onClick={() => scrollToSection("library")}
+            >
+              {t("header.buyNow")}
+            </Button>
+          </div>
+
+          {/* Mobile Hamburger */}
+          <button
+            className="md:hidden p-2 min-w-[44px] min-h-[44px] flex items-center justify-center text-slate-300 hover:text-white"
+            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            aria-label="Menu"
           >
-            {/* Logo */}
-            <div className="flex justify-center mb-6">
-              <div className="w-16 h-16 sm:w-20 sm:h-20 relative">
-                <Image
-                  src="/logo.jpg"
-                  alt="NexTrustX"
-                  fill
-                  className="rounded-full"
+            <Menu className="w-6 h-6" />
+          </button>
+        </div>
+
+        {/* Mobile Menu */}
+        <AnimatePresence>
+          {mobileMenuOpen && (
+            <motion.div
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: "auto" }}
+              exit={{ opacity: 0, height: 0 }}
+              className="md:hidden bg-[#060B18]/95 backdrop-blur-xl border-b border-white/5 overflow-hidden"
+            >
+              <div className="px-4 py-4 space-y-2">
+                {navLinks.map((link) => (
+                  <button
+                    key={link.target}
+                    onClick={() => {
+                      scrollToSection(link.target)
+                      setMobileMenuOpen(false)
+                    }}
+                    className="block w-full text-left text-sm text-slate-300 hover:text-emerald-400 transition-colors py-2 min-h-[44px]"
+                  >
+                    {link.label}
+                  </button>
+                ))}
+                <div className="flex items-center gap-2 pt-2 border-t border-white/5">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="flex-1 text-slate-300 hover:text-white hover:bg-white/5"
+                    onClick={() => {
+                      setLanguage(language === "en" ? "pt" : "en")
+                      setMobileMenuOpen(false)
+                    }}
+                  >
+                    <Globe className="mr-1.5 h-4 w-4" />
+                    {t("header.langLabel")}
+                  </Button>
+                  <Button
+                    size="sm"
+                    className="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold rounded-lg transition-all duration-200"
+                    onClick={() => {
+                      scrollToSection("library")
+                      setMobileMenuOpen(false)
+                    }}
+                  >
+                    {t("header.buyNow")}
+                  </Button>
+                </div>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </header>
+
+      {/* ==================== MAIN CONTENT ==================== */}
+      <main className="flex-1 pt-16">
+
+        {/* ==================== HERO SECTION ==================== */}
+        <section className="relative min-h-screen flex items-center justify-center px-4 py-20 overflow-hidden grid-pattern">
+          {/* Radial emerald glow */}
+          <div className="absolute inset-0 pointer-events-none">
+            <div className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[800px] bg-emerald-500/8 rounded-full blur-[120px]" />
+            <div className="absolute bottom-0 left-0 right-0 h-40 bg-gradient-to-t from-[#060B18] to-transparent" />
+          </div>
+
+          <div className="max-w-5xl mx-auto text-center relative z-10 w-full">
+            {/* Large Logo with animated glow ring */}
+            <motion.div
+              initial={{ opacity: 0, scale: 0.5 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ duration: 0.8, ease: "easeOut" }}
+              className="mb-8 flex justify-center"
+            >
+              <div className="relative w-28 h-28 sm:w-36 sm:h-36 md:w-44 md:h-44">
+                <Image src="/logo.jpg" alt="NexTrustX" fill className="rounded-full shadow-2xl shadow-emerald-500/30" priority sizes="(max-width: 640px) 112px, (max-width: 768px) 144px, 176px" />
+                <motion.div
+                  className="absolute -inset-3 rounded-full border-2 border-emerald-400/30"
+                  animate={{ scale: [1, 1.08, 1], opacity: [0.3, 0.7, 0.3] }}
+                  transition={{ duration: 3, repeat: Infinity, ease: "easeInOut" }}
+                />
+                <motion.div
+                  className="absolute -inset-6 rounded-full bg-gradient-to-r from-emerald-500 to-transparent opacity-20 blur-xl"
+                  animate={{ opacity: [0.15, 0.3, 0.15] }}
+                  transition={{ duration: 3, repeat: Infinity }}
                 />
               </div>
-            </div>
+            </motion.div>
 
-            {/* Content */}
-            <div className="text-center">
-              <h3 className="text-xl sm:text-2xl font-bold text-white mb-2">
-                Checkout Aberto
-              </h3>
-              <p className="text-slate-400 mb-6 text-sm sm:text-base">
-                A janela de pagamento foi aberta. Complete a sua compra na janela do Stripe.
-              </p>
-
-              {/* Product Info */}
-              <div className="bg-slate-800/50 rounded-xl p-4 mb-6">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-slate-400 text-sm">Produto</span>
-                  <span className="text-white font-medium">NexTrustX Flow</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-slate-400 text-sm">Total</span>
-                  <span className="text-2xl font-bold bg-gradient-to-r from-blue-400 to-purple-400 bg-clip-text text-transparent">€5.00</span>
-                </div>
-              </div>
-
-              {/* Status */}
-              <div className="flex items-center justify-center gap-2 text-green-400 mb-6">
-                <motion.div
-                  animate={{ scale: [1, 1.2, 1] }}
-                  transition={{ duration: 1.5, repeat: Infinity }}
-                >
-                  <Shield className="w-5 h-5" />
-                </motion.div>
-                <span className="text-sm">Pagamento 100% seguro via Stripe</span>
-              </div>
-
-              {/* Actions */}
-              <div className="space-y-3">
-                <button
-                  onClick={focusOrOpenCheckout}
-                  className="w-full py-3 px-4 bg-gradient-to-r from-blue-600 to-purple-600 text-white font-semibold rounded-xl hover:from-blue-500 hover:to-purple-500 transition-all"
-                >
-                  Abrir Janela de Pagamento
-                </button>
-                
-                <button
-                  onClick={onClose}
-                  className="w-full py-3 px-4 bg-slate-800 text-slate-300 font-medium rounded-xl hover:bg-slate-700 transition-colors"
-                >
-                  Fechar
-                </button>
-              </div>
-
-              {/* Help */}
-              <p className="mt-4 text-slate-500 text-xs">
-                Problemas com o checkout?{' '}
-                <a href="mailto:support@nextrustx.com" className="text-blue-400 hover:underline">
-                  Contacte-nos
-                </a>
-              </p>
-            </div>
-          </motion.div>
-        </motion.div>
-      )}
-    </AnimatePresence>
-  );
-}
-
-// ============ TYPES ============
-interface Node {
-  id: number
-  x: number
-  y: number
-  vx: number
-  vy: number
-  size: number
-}
-
-interface UseCase {
-  id: number
-  title: string
-  description: string
-  icon: LucideIcon
-  tags: string[]
-  gradient: string
-}
-
-interface Category {
-  title: string
-  icon: LucideIcon
-  items: string[]
-  gradient: string
-}
-
-// ============ ANIMATED NODES BACKGROUND ============
-function AnimatedNodesBackground() {
-  const [nodes, setNodes] = useState<Node[]>([])
-  const [dimensions, setDimensions] = useState({ width: 0, height: 0 })
-  
-  useEffect(() => {
-    setDimensions({ width: window.innerWidth, height: window.innerHeight })
-    
-    const initialNodes: Node[] = Array.from({ length: typeof window !== 'undefined' && window.innerWidth < 768 ? 25 : 50 }, (_, i) => ({
-      id: i,
-      x: Math.random() * window.innerWidth,
-      y: Math.random() * window.innerHeight,
-      vx: (Math.random() - 0.5) * 0.5,
-      vy: (Math.random() - 0.5) * 0.5,
-      size: Math.random() * 4 + 2
-    }))
-    setNodes(initialNodes)
-    
-    const handleResize = () => {
-      setDimensions({ width: window.innerWidth, height: window.innerHeight })
-    }
-    window.addEventListener('resize', handleResize)
-    
-    return () => window.removeEventListener('resize', handleResize)
-  }, [])
-  
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setNodes(prev => prev.map(node => {
-        let newX = node.x + node.vx
-        let newY = node.y + node.vy
-        
-        if (newX < 0 || newX > dimensions.width) node.vx *= -1
-        if (newY < 0 || newY > dimensions.height) node.vy *= -1
-        
-        newX = Math.max(0, Math.min(dimensions.width, newX))
-        newY = Math.max(0, Math.min(dimensions.height, newY))
-        
-        return { ...node, x: newX, y: newY }
-      }))
-    }, 50)
-    
-    return () => clearInterval(interval)
-  }, [dimensions])
-  
-  const connections = useMemo(() => {
-    const conns: { x1: number; y1: number; x2: number; y2: number; opacity: number }[] = []
-    const maxDist = 150
-    
-    for (let i = 0; i < nodes.length; i++) {
-      for (let j = i + 1; j < nodes.length; j++) {
-        const dx = nodes[i].x - nodes[j].x
-        const dy = nodes[i].y - nodes[j].y
-        const dist = Math.sqrt(dx * dx + dy * dy)
-        
-        if (dist < maxDist) {
-          conns.push({
-            x1: nodes[i].x,
-            y1: nodes[i].y,
-            x2: nodes[j].x,
-            y2: nodes[j].y,
-            opacity: 1 - dist / maxDist
-          })
-        }
-      }
-    }
-    return conns
-  }, [nodes])
-  
-  return (
-    <div className="fixed inset-0 overflow-hidden pointer-events-none">
-      <svg className="w-full h-full">
-        <defs>
-          <linearGradient id="lineGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#3B82F6" stopOpacity="0.6" />
-            <stop offset="100%" stopColor="#8B5CF6" stopOpacity="0.6" />
-          </linearGradient>
-          <filter id="glow">
-            <feGaussianBlur stdDeviation="2" result="coloredBlur"/>
-            <feMerge>
-              <feMergeNode in="coloredBlur"/>
-              <feMergeNode in="SourceGraphic"/>
-            </feMerge>
-          </filter>
-        </defs>
-        
-        {connections.map((conn, i) => (
-          <motion.line
-            key={i}
-            x1={conn.x1}
-            y1={conn.y1}
-            x2={conn.x2}
-            y2={conn.y2}
-            stroke="url(#lineGradient)"
-            strokeWidth="1"
-            opacity={conn.opacity * 0.3}
-            initial={{ pathLength: 0 }}
-            animate={{ pathLength: 1 }}
-            transition={{ duration: 2, repeat: Infinity, repeatType: "reverse" }}
-          />
-        ))}
-        
-        {nodes.map(node => (
-          <motion.circle
-            key={node.id}
-            cx={node.x}
-            cy={node.y}
-            r={node.size}
-            fill="#3B82F6"
-            opacity={0.6}
-            filter="url(#glow)"
-            animate={{
-              scale: [1, 1.2, 1],
-              opacity: [0.4, 0.8, 0.4]
-            }}
-            transition={{
-              duration: 2 + Math.random() * 2,
-              repeat: Infinity,
-              ease: "easeInOut"
-            }}
-          />
-        ))}
-      </svg>
-      
-      {/* Gradient overlays */}
-      <div className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-[#0F172A]" />
-      <div className="absolute inset-0 bg-gradient-to-r from-[#0F172A] via-transparent to-[#0F172A] opacity-50" />
-    </div>
-  )
-}
-
-// ============ HERO SECTION ============
-function HeroSection() {
-  const { openCheckout } = useStripeCheckout();
-  
-  return (
-    <section className="relative min-h-screen flex items-center justify-center px-4 py-16 sm:py-20">
-      <div className="max-w-6xl mx-auto text-center relative z-10 w-full">
-        {/* Logo */}
-        <motion.div
-          initial={{ opacity: 0, scale: 0.5 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.8, ease: "easeOut" }}
-          className="mb-6 sm:mb-8 flex justify-center"
-        >
-          <div className="relative w-24 h-24 sm:w-32 sm:h-32 md:w-40 md:h-40">
-            <Image
-              src="/logo.jpg"
-              alt="NexTrustX Logo"
-              fill
-              className="rounded-full shadow-2xl shadow-blue-500/30"
-              priority
-              sizes="(max-width: 640px) 96px, (max-width: 768px) 128px, 160px"
-            />
+            {/* Badge */}
             <motion.div
-              className="absolute -inset-2 rounded-full bg-gradient-to-r from-blue-500 to-purple-500 opacity-30 blur-xl"
-              animate={{ opacity: [0.2, 0.4, 0.2] }}
-              transition={{ duration: 2, repeat: Infinity }}
-            />
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.2, duration: 0.6 }}
+              className="mb-6"
+            >
+              <Badge className="bg-emerald-600/20 text-emerald-400 border-emerald-600/30 px-4 py-1.5 text-xs sm:text-sm font-medium">
+                {t("hero.badge")}
+              </Badge>
+            </motion.div>
+
+            {/* Title */}
+            <motion.h1
+              initial={{ opacity: 0, y: 30 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.3, duration: 0.8 }}
+              className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-bold mb-6 leading-tight"
+            >
+              <span className="bg-gradient-to-r from-white via-slate-100 to-slate-200 bg-clip-text text-transparent">
+                {t("hero.title1")}
+              </span>
+              <br />
+              <span className="bg-gradient-to-r from-emerald-400 to-emerald-300 bg-clip-text text-transparent" style={{ textShadow: "0 0 30px rgba(16, 185, 129, 0.3)" }}>
+                {t("hero.titleHighlight")}
+              </span>
+            </motion.h1>
+
+            {/* Subtitle */}
+            <motion.p
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.4, duration: 0.8 }}
+              className="text-base sm:text-lg md:text-xl text-slate-400 max-w-3xl mx-auto mb-10 leading-relaxed px-2"
+            >
+              {t("hero.subtitle")}
+            </motion.p>
+
+            {/* CTA Buttons */}
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.5, duration: 0.8 }}
+              className="flex flex-col sm:flex-row gap-3 sm:gap-4 justify-center mb-12"
+            >
+              <Button
+                size="lg"
+                className="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold rounded-xl px-8 min-h-[44px] transition-all duration-200"
+                style={{ boxShadow: "0 0 25px rgba(16, 185, 129, 0.4), 0 0 60px rgba(16, 185, 129, 0.15)" }}
+                onClick={() => scrollToSection("library")}
+              >
+                <Sparkles className="mr-2 h-4 w-4" />
+                {t("hero.ctaPrimary")}
+              </Button>
+              <Button
+                size="lg"
+                variant="outline"
+                className="border-emerald-600/50 text-emerald-400 hover:bg-emerald-600/10 hover:text-emerald-300 rounded-xl px-8 min-h-[44px]"
+                onClick={() => scrollToSection("enterprise")}
+              >
+                <ArrowRight className="mr-2 h-4 w-4" />
+                {t("hero.ctaSecondary")}
+              </Button>
+            </motion.div>
+
+            {/* Stats */}
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.6, duration: 0.8 }}
+              className="flex flex-wrap justify-center gap-8 sm:gap-12"
+            >
+              {[
+                { value: t("hero.stat1Value"), label: t("hero.stat1Label") },
+                { value: t("hero.stat2Value"), label: t("hero.stat2Label") },
+                { value: t("hero.stat3Value"), label: t("hero.stat3Label") },
+              ].map((stat) => (
+                <div key={stat.label} className="text-center">
+                  <div className="text-2xl sm:text-3xl font-bold text-emerald-400">{stat.value}</div>
+                  <div className="text-xs sm:text-sm text-slate-400 mt-1">{stat.label}</div>
+                </div>
+              ))}
+            </motion.div>
           </div>
-        </motion.div>
-        
-        {/* Brand */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.2, duration: 0.8 }}
-          className="mb-4 sm:mb-6"
-        >
-          <span className="text-blue-400 text-xs sm:text-sm md:text-base font-medium tracking-widest uppercase">
-            NexTrustX Flow
-          </span>
-          <span className="text-slate-500 text-xs sm:text-sm ml-2">
-            by IAHub360 Ltd
-          </span>
-        </motion.div>
-        
-        {/* Title */}
-        <motion.h1
-          initial={{ opacity: 0, y: 30 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.3, duration: 0.8 }}
-          className="text-3xl sm:text-4xl md:text-6xl lg:text-7xl font-bold mb-4 sm:mb-6 leading-tight"
-        >
-          <span className="bg-gradient-to-r from-white via-blue-100 to-purple-200 bg-clip-text text-transparent">
-            The Ultimate n8n
-          </span>
-          <br />
-          <span className="bg-gradient-to-r from-blue-400 to-purple-400 bg-clip-text text-transparent">
-            Automation Arsenal
-          </span>
-        </motion.h1>
-        
-        {/* Subtitle */}
-        <motion.p
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.4, duration: 0.8 }}
-          className="text-base sm:text-lg md:text-xl text-slate-400 max-w-3xl mx-auto mb-6 sm:mb-10 leading-relaxed px-2"
-        >
-          Aceda a mais de <span className="text-blue-400 font-semibold">4.300 workflows premium</span> prontos a usar. 
-          Orquestre fluxos financeiros, crie <span className="text-purple-400 font-semibold">Agentes de IA</span> e 
-          automatize a sua infraestrutura.
-        </motion.p>
-        
-        {/* Badges */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.5, duration: 0.8 }}
-          className="flex flex-wrap justify-center gap-2 sm:gap-4 mb-6 sm:mb-10"
-        >
-          {[
-            { icon: Database, text: '4.300+ Workflows', color: 'blue' },
-            { icon: Globe, text: '150+ Integrações', color: 'purple' },
-            { icon: Zap, text: 'Zero Setup', color: 'green' }
-          ].map((badge, i) => (
-            <motion.div
-              key={i}
-              whileHover={{ scale: 1.05, y: -2 }}
-              whileTap={{ scale: 0.98 }}
-              className={`flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-1.5 sm:py-2 rounded-full bg-slate-800/50 border border-slate-700/50 backdrop-blur-sm touch-manipulation`}
-            >
-              <badge.icon className={`w-3.5 h-3.5 sm:w-4 sm:h-4 text-${badge.color}-400`} />
-              <span className="text-xs sm:text-sm font-medium text-slate-300">{badge.text}</span>
-            </motion.div>
-          ))}
-        </motion.div>
-        
-        {/* CTA Button */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.6, duration: 0.8 }}
-          className="flex flex-col items-center"
-        >
-          <motion.button
-            onClick={openCheckout}
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.98 }}
-            className="relative group w-full sm:w-auto"
-          >
-            <motion.div
-              className="absolute -inset-1 bg-gradient-to-r from-blue-600 to-purple-600 rounded-xl blur opacity-60"
-              animate={{ opacity: [0.4, 0.8, 0.4] }}
-              transition={{ duration: 2, repeat: Infinity }}
-            />
-            <motion.div
-              className="relative px-6 sm:px-8 py-3 sm:py-4 bg-gradient-to-r from-blue-600 to-purple-600 rounded-xl text-white font-bold text-base sm:text-lg flex items-center justify-center gap-2 sm:gap-3 shadow-2xl touch-manipulation cursor-pointer"
-              animate={{ boxShadow: ['0 0 20px rgba(59, 130, 246, 0.5)', '0 0 40px rgba(139, 92, 246, 0.5)', '0 0 20px rgba(59, 130, 246, 0.5)'] }}
-              transition={{ duration: 2, repeat: Infinity }}
-            >
-              <Lock className="w-4 h-4 sm:w-5 sm:h-5" />
-              <span className="whitespace-nowrap">Desbloquear Acesso - €5.00</span>
-              <ChevronRight className="w-4 h-4 sm:w-5 sm:h-5 group-hover:translate-x-1 transition-transform" />
-            </motion.div>
-          </motion.button>
-          
-          <p className="mt-3 sm:mt-4 text-slate-500 text-xs sm:text-sm flex items-center gap-2">
-            <Shield className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-            Pagamento seguro via Stripe
-          </p>
-        </motion.div>
-        
-        {/* Scroll indicator */}
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 1, duration: 1 }}
-          className="absolute bottom-6 sm:bottom-10 left-1/2 -translate-x-1/2 hidden sm:block"
-        >
-          <motion.div
-            animate={{ y: [0, 10, 0] }}
-            transition={{ duration: 2, repeat: Infinity }}
-            className="text-slate-500"
-          >
-            <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 14l-7 7m0 0l-7-7m7 7V3" />
-            </svg>
-          </motion.div>
-        </motion.div>
-      </div>
-    </section>
-  )
-}
+        </section>
 
-// ============ ECOSYSTEM SECTION ============
-function EcosystemSection() {
-  const categories: Category[] = [
-    {
-      title: 'AI Agents & Data',
-      icon: Bot,
-      gradient: 'from-blue-500 to-cyan-400',
-      items: ['OpenAI', 'Deep Research', 'AWS Rekognition', 'Anthropic Claude', 'LangChain']
-    },
-    {
-      title: 'Comms & Chatbots',
-      icon: MessageSquare,
-      gradient: 'from-purple-500 to-pink-400',
-      items: ['Telegram', 'WhatsApp', 'Slack', 'Discord', 'Microsoft Teams']
-    },
-    {
-      title: 'CRM & E-commerce',
-      icon: ShoppingCart,
-      gradient: 'from-green-500 to-emerald-400',
-      items: ['Shopify', 'HubSpot', 'Stripe', 'Pipedrive', 'Salesforce']
-    },
-    {
-      title: 'Cloud & DevOps',
-      icon: Cloud,
-      gradient: 'from-orange-500 to-amber-400',
-      items: ['PostgreSQL', 'GitHub', 'Redis', 'Webhooks', 'AWS']
-    },
-    {
-      title: 'Productivity',
-      icon: FileSpreadsheet,
-      gradient: 'from-rose-500 to-red-400',
-      items: ['Notion', 'Google Sheets', 'Airtable', 'Calendly', 'Trello']
-    }
-  ]
-  
-  return (
-    <section className="relative py-16 sm:py-24 px-4" id="ecosystem">
-      <div className="max-w-6xl mx-auto">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.8 }}
-          className="text-center mb-8 sm:mb-16"
-        >
-          <span className="text-blue-400 text-xs sm:text-sm font-medium tracking-widest uppercase mb-3 sm:mb-4 block">
-            O Ecossistema
-          </span>
-          <h2 className="text-2xl sm:text-3xl md:text-5xl font-bold text-white mb-3 sm:mb-4">
-            150+ Integrações Organizadas
-          </h2>
-          <p className="text-slate-400 text-sm sm:text-base md:text-lg max-w-2xl mx-auto">
-            Workflows categorizados em 5 famílias B2B essenciais para automação empresarial
-          </p>
-        </motion.div>
-        
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
-          {categories.map((category, index) => (
+        {/* ==================== BLOCK 1: THE AUTOMATION LIBRARY ==================== */}
+        <section id="library" className="w-full py-16 md:py-24 bg-[#060B18]">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            {/* Section Header */}
             <motion.div
-              key={category.title}
+              initial={{ opacity: 0, y: 20 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ duration: 0.8 }}
+              className="text-center mb-12"
+            >
+              <Badge className="bg-green-500/20 text-green-400 border-green-500/30 px-4 py-1.5 text-xs sm:text-sm font-medium mb-4">
+                {t("library.badge")}
+              </Badge>
+              <h2 className="text-3xl font-bold tracking-tight sm:text-4xl md:text-5xl mb-4">
+                <span className="bg-gradient-to-r from-emerald-400 to-white bg-clip-text text-transparent">{t("library.title")}</span>
+              </h2>
+              <p className="mx-auto max-w-3xl text-center text-slate-400 md:text-lg leading-relaxed">
+                {t("library.description")}
+              </p>
+              <p className="mt-2 text-slate-500 italic text-sm">{t("library.subtitle")}</p>
+            </motion.div>
+
+            {/* ---- PROMINENT PRICING CARD ---- */}
+            <motion.div
               initial={{ opacity: 0, y: 30 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
-              transition={{ delay: index * 0.1, duration: 0.6 }}
-              whileHover={{ y: -8, scale: 1.02 }}
-              className="relative group"
+              transition={{ duration: 0.8 }}
+              className="mt-12 max-w-md mx-auto"
             >
-              <div className="absolute inset-0 bg-gradient-to-r opacity-0 group-hover:opacity-100 transition-opacity duration-300 rounded-2xl blur-xl"
-                   style={{ background: `linear-gradient(to right, var(--tw-gradient-stops))` }} />
-              
-              <div className="relative p-6 bg-slate-800/50 border border-slate-700/50 rounded-2xl backdrop-blur-sm hover:border-slate-600/50 transition-colors">
-                <div className={`w-12 h-12 rounded-xl bg-gradient-to-r ${category.gradient} flex items-center justify-center mb-4`}>
-                  <category.icon className="w-6 h-6 text-white" />
+              <div className="relative glass rounded-3xl p-8 sm:p-10 text-center overflow-hidden">
+                {/* Decorative gradient glow */}
+                <div className="absolute -top-20 left-1/2 -translate-x-1/2 w-60 h-60 bg-emerald-500/10 rounded-full blur-[80px] pointer-events-none" />
+
+                {/* Best Value Badge */}
+                <div className="relative mb-4">
+                  <Badge className="bg-emerald-500/20 text-emerald-400 border-emerald-500/30 px-4 py-1.5 text-xs sm:text-sm font-bold tracking-wide uppercase">
+                    {t("pricing.badge")}
+                  </Badge>
                 </div>
-                
-                <h3 className="text-xl font-bold text-white mb-3">{category.title}</h3>
-                
-                <div className="flex flex-wrap gap-2">
-                  {category.items.map((item, i) => (
-                    <span key={i} className="px-3 py-1 text-sm bg-slate-700/50 text-slate-300 rounded-full">
-                      {item}
-                    </span>
+
+                {/* Title */}
+                <h3 className="relative text-xl sm:text-2xl font-bold text-white mb-2">
+                  {t("pricing.title")}
+                </h3>
+
+                {/* Price */}
+                <div className="relative mb-2">
+                  <motion.span
+                    className="text-5xl sm:text-6xl font-black text-emerald-400"
+                    style={{ textShadow: "0 0 30px rgba(16, 185, 129, 0.4), 0 0 80px rgba(16, 185, 129, 0.15)" }}
+                  >
+                    {t("pricing.price")}
+                  </motion.span>
+                </div>
+                <p className="relative text-slate-400 text-sm mb-8">{t("pricing.payment")}</p>
+
+                {/* Feature List */}
+                <ul className="relative space-y-3 mb-8 text-left max-w-xs mx-auto">
+                  {(t("pricing.features") as unknown as string[]).map((feature, i) => (
+                    <li key={i} className="flex items-center gap-3 text-sm text-slate-300">
+                      <CheckCircle className="w-5 h-5 text-emerald-400 flex-shrink-0" />
+                      <span>{feature}</span>
+                    </li>
                   ))}
+                </ul>
+
+                {/* Stripe Buy Button */}
+                <motion.div whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }} className="relative mb-4">
+                  <a
+                    href={STRIPE_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center justify-center w-full min-h-[52px] bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl px-8 text-base transition-all duration-200"
+                    style={{ boxShadow: "0 0 30px rgba(16, 185, 129, 0.4), 0 0 80px rgba(16, 185, 129, 0.15)" }}
+                  >
+                    <CreditCard className="mr-2 h-5 w-5" />
+                    {t("library.stripeBtn")}
+                  </a>
+                </motion.div>
+
+                {/* Crypto Button (disabled) */}
+                <div className="relative mb-6">
+                  <Button
+                    size="lg"
+                    variant="outline"
+                    disabled
+                    className="w-full border-white/10 text-slate-500 rounded-xl px-8 min-h-[44px] cursor-not-allowed"
+                  >
+                    <Lock className="mr-2 h-4 w-4" />
+                    {t("library.transakBtn")}
+                    <Badge className="ml-2 bg-amber-500/20 text-amber-400 border-amber-500/30 text-[10px] px-1.5 py-0">
+                      {t("library.cryptoBadge")}
+                    </Badge>
+                  </Button>
+                </div>
+
+                {/* Delivery & Secure Notes */}
+                <div className="relative space-y-2">
+                  <p className="text-emerald-400/80 text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5">
+                    <Download className="w-3.5 h-3.5" />
+                    {t("pricing.deliveryNote")}
+                  </p>
+                  <p className="text-slate-500 text-xs flex items-center justify-center gap-1.5">
+                    <Lock className="w-3.5 h-3.5" />
+                    {t("library.footerNote")}
+                  </p>
                 </div>
               </div>
             </motion.div>
-          ))}
-        </div>
-      </div>
-    </section>
-  )
-}
 
-// ============ USE CASES SECTION ============
-function UseCasesSection() {
-  const useCases: UseCase[] = [
-    {
-      id: 1,
-      title: 'The Autonomous Researcher',
-      description: 'Recebe pedidos via Telegram, usa IA (Open Router) para pesquisa profunda no Google, envia relatório e arquiva no Notion.',
-      icon: Search,
-      tags: ['Telegram', 'OpenAI', 'Google', 'Notion'],
-      gradient: 'from-blue-600 to-cyan-500'
-    },
-    {
-      id: 2,
-      title: 'The Sales Machine',
-      description: 'Captura compras no Shopify e cria/atualiza instantaneamente oportunidades de venda e contactos no HubSpot.',
-      icon: TrendingUp,
-      tags: ['Shopify', 'HubSpot', 'CRM'],
-      gradient: 'from-green-600 to-emerald-500'
-    },
-    {
-      id: 3,
-      title: 'The Executive Assistant',
-      description: 'Extrai dados de agendamentos do Calendly e estrutura cartões de reunião perfeitamente no Notion.',
-      icon: Calendar,
-      tags: ['Calendly', 'Notion', 'Automation'],
-      gradient: 'from-purple-600 to-pink-500'
-    },
-    {
-      id: 4,
-      title: 'The DevOps Watchdog',
-      description: 'Monitoriza o GitHub para novos Pull Requests ou erros e dispara alertas em tempo real no Slack.',
-      icon: GitBranch,
-      tags: ['GitHub', 'Slack', 'DevOps'],
-      gradient: 'from-orange-600 to-amber-500'
-    }
-  ]
-  
-  return (
-    <section className="relative py-16 sm:py-24 px-4" id="usecases">
-      <div className="max-w-6xl mx-auto">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.8 }}
-          className="text-center mb-8 sm:mb-16"
-        >
-          <span className="text-purple-400 text-xs sm:text-sm font-medium tracking-widest uppercase mb-3 sm:mb-4 block">
-            Casos de Uso Reais
-          </span>
-          <h2 className="text-2xl sm:text-3xl md:text-5xl font-bold text-white mb-3 sm:mb-4">
-            Workflows Prontos para Produção
-          </h2>
-          <p className="text-slate-400 text-sm sm:text-base md:text-lg max-w-2xl mx-auto">
-            Exemplos reais de automações empresariais que pode implementar em minutos
-          </p>
-        </motion.div>
-        
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
-          {useCases.map((useCase, index) => (
+            {/* Ecosystem Grid */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6 mb-16">
+              {ecosystemCategories.map((cat, index) => (
+                <motion.div
+                  key={cat.title}
+                  initial={{ opacity: 0, y: 30 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true }}
+                  transition={{ delay: index * 0.1, duration: 0.6 }}
+                  whileHover={{ y: -4 }}
+                  className="group"
+                >
+                  <div className="glass glass-hover rounded-2xl p-5 sm:p-6 h-full">
+                    <div className={`w-11 h-11 rounded-xl bg-gradient-to-r ${cat.gradient} flex items-center justify-center mb-4`}>
+                      <cat.icon className="w-5 h-5 text-white" />
+                    </div>
+                    <h3 className="text-lg font-bold text-white mb-3">{cat.title}</h3>
+                    <div className="flex flex-wrap gap-2">
+                      {cat.tags.map((tag) => (
+                        <span key={tag} className="px-2.5 py-1 text-xs bg-white/5 text-slate-300 rounded-full">
+                          {tag.trim()}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                </motion.div>
+              ))}
+            </div>
+
+            {/* Use Cases */}
             <motion.div
-              key={useCase.id}
-              initial={{ opacity: 0, y: 30 }}
+              initial={{ opacity: 0, y: 20 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
-              transition={{ delay: index * 0.15, duration: 0.6 }}
-              whileHover={{ y: -8 }}
-              whileTap={{ scale: 0.98 }}
-              className="group relative"
+              transition={{ duration: 0.8 }}
+              className="text-center mb-8"
             >
-              <div className={`absolute inset-0 bg-gradient-to-r ${useCase.gradient} opacity-0 group-hover:opacity-20 transition-opacity duration-300 rounded-2xl blur-xl`} />
-              
-              <div className="relative p-4 sm:p-6 bg-slate-800/50 border border-slate-700/50 rounded-2xl backdrop-blur-sm hover:border-slate-600/50 transition-all duration-300 h-full">
-                <div className="flex items-start gap-3 sm:gap-4">
-                  <div className={`w-10 h-10 sm:w-14 sm:h-14 rounded-xl bg-gradient-to-r ${useCase.gradient} flex items-center justify-center flex-shrink-0`}>
-                    <useCase.icon className="w-5 h-5 sm:w-7 sm:h-7 text-white" />
+              <h3 className="text-2xl sm:text-3xl font-bold text-white mb-2">Use Cases</h3>
+              <p className="text-slate-400 text-sm sm:text-base max-w-2xl mx-auto">
+                {t("library.subtitle")}
+              </p>
+            </motion.div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
+              {useCaseData.map((uc, index) => (
+                <motion.div
+                  key={uc.title}
+                  initial={{ opacity: 0, y: 30 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true }}
+                  transition={{ delay: index * 0.15, duration: 0.6 }}
+                  whileHover={{ y: -4 }}
+                  className="group"
+                >
+                  <div className="glass glass-hover rounded-2xl p-5 sm:p-6 h-full">
+                    <div className="flex items-start gap-4">
+                      <div className={`w-12 h-12 rounded-xl bg-gradient-to-r ${uc.gradient} flex items-center justify-center flex-shrink-0`}>
+                        <uc.icon className="w-6 h-6 text-white" />
+                      </div>
+                      <div className="flex-1">
+                        <h4 className="text-lg font-bold text-white mb-2 group-hover:text-emerald-300 transition-colors">
+                          {uc.title}
+                        </h4>
+                        <p className="text-slate-400 text-sm leading-relaxed mb-3">{uc.desc}</p>
+                        <div className="flex flex-wrap gap-2">
+                          {uc.tags.map((tag) => (
+                            <span key={tag} className="px-2 py-1 text-xs bg-white/5 text-slate-300 rounded-md flex items-center gap-1">
+                              <Zap className="w-3 h-3 text-emerald-400" />
+                              {tag}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
                   </div>
-                  
-                  <div className="flex-1">
-                    <h3 className="text-lg sm:text-xl font-bold text-white mb-1 sm:mb-2 group-hover:text-blue-300 transition-colors">
-                      {useCase.title}
-                    </h3>
-                    <p className="text-slate-400 mb-4 leading-relaxed">
-                      {useCase.description}
-                    </p>
-                    
+                </motion.div>
+              ))}
+            </div>
+
+          </div>
+        </section>
+
+        {/* Gradient separator */}
+        <div className="gradient-line max-w-5xl mx-auto" />
+
+        {/* ==================== BLOCK 2: ENTERPRISE SOLUTIONS ==================== */}
+        <section id="enterprise" className="w-full py-16 md:py-24 bg-[#060B18]">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            {/* Section Header */}
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ duration: 0.8 }}
+              className="text-center mb-12"
+            >
+              <Badge className="bg-purple-500/20 text-purple-400 border-purple-500/30 px-4 py-1.5 text-xs sm:text-sm font-medium mb-4">
+                {t("enterprise.badge")}
+              </Badge>
+              <h2 className="text-3xl font-bold tracking-tight sm:text-4xl md:text-5xl mb-4">
+                <span className="bg-gradient-to-r from-purple-400 to-white bg-clip-text text-transparent">{t("enterprise.title")}</span>
+              </h2>
+              <p className="mx-auto max-w-3xl text-center text-slate-400 md:text-lg leading-relaxed">
+                {t("enterprise.description")}
+              </p>
+            </motion.div>
+
+            {/* 3 Enterprise Case Studies */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6 mb-12">
+              {[
+                {
+                  icon: RefreshCw,
+                  gradient: "from-emerald-600 to-emerald-500",
+                  title: t("enterprise.cases.supply.title"),
+                  desc: t("enterprise.cases.supply.desc"),
+                  tags: (t("enterprise.cases.supply.tags") as unknown as string[]),
+                },
+                {
+                  icon: GitBranch,
+                  gradient: "from-purple-600 to-pink-500",
+                  title: t("enterprise.cases.multivendor.title"),
+                  desc: t("enterprise.cases.multivendor.desc"),
+                  tags: (t("enterprise.cases.multivendor.tags") as unknown as string[]),
+                },
+                {
+                  icon: Database,
+                  gradient: "from-green-600 to-emerald-500",
+                  title: t("enterprise.cases.database.title"),
+                  desc: t("enterprise.cases.database.desc"),
+                  tags: (t("enterprise.cases.database.tags") as unknown as string[]),
+                },
+              ].map((cs, index) => (
+                <motion.div
+                  key={cs.title}
+                  initial={{ opacity: 0, y: 30 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true }}
+                  transition={{ delay: index * 0.15, duration: 0.6 }}
+                  whileHover={{ y: -4 }}
+                  className="group"
+                >
+                  <div className="glass glass-hover rounded-2xl p-6 h-full flex flex-col">
+                    <div className={`w-12 h-12 rounded-xl bg-gradient-to-r ${cs.gradient} flex items-center justify-center mb-4`}>
+                      <cs.icon className="w-6 h-6 text-white" />
+                    </div>
+                    <h3 className="text-lg font-bold text-white mb-3">{cs.title}</h3>
+                    <p className="text-slate-400 text-sm leading-relaxed mb-4 flex-1">{cs.desc}</p>
                     <div className="flex flex-wrap gap-2">
-                      {useCase.tags.map((tag, i) => (
-                        <span key={i} className="px-2 py-1 text-xs bg-slate-700/50 text-slate-300 rounded-md flex items-center gap-1">
-                          <Zap className="w-3 h-3" />
+                      {cs.tags.map((tag) => (
+                        <span key={tag} className="px-2.5 py-1 text-xs bg-white/5 text-slate-300 rounded-full">
                           {tag}
                         </span>
                       ))}
                     </div>
                   </div>
-                </div>
-              </div>
-            </motion.div>
-          ))}
-        </div>
-      </div>
-    </section>
-  )
-}
-
-// ============ PRICING SECTION ============
-function PricingSection() {
-  const { openCheckout } = useStripeCheckout();
-  
-  const features = [
-    { icon: Database, text: '4.300+ Workflows Premium' },
-    { icon: Clock, text: 'Acesso Vitalício' },
-    { icon: Download, text: 'Acesso Instantâneo via Google Drive' },
-    { icon: FileText, text: 'Ficheiros JSON Prontos a Importar' },
-    { icon: RefreshCw, text: 'Atualizações Gratuitas Para Sempre' },
-    { icon: Users, text: 'Suporte da Comunidade' }
-  ]
-  
-  return (
-    <section className="relative py-16 sm:py-24 px-4" id="pricing">
-      <div className="max-w-4xl mx-auto">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.8 }}
-          className="text-center mb-8 sm:mb-12"
-        >
-          <span className="text-green-400 text-xs sm:text-sm font-medium tracking-widest uppercase mb-3 sm:mb-4 block">
-            Oferta Imbatível
-          </span>
-          <h2 className="text-2xl sm:text-3xl md:text-5xl font-bold text-white mb-3 sm:mb-4">
-            Acesso Vitalício por Apenas
-          </h2>
-        </motion.div>
-        
-        <motion.div
-          initial={{ opacity: 0, y: 40 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.8 }}
-          className="relative"
-        >
-          {/* Glow effect */}
-          <div className="absolute -inset-1 bg-gradient-to-r from-blue-600 via-purple-600 to-pink-600 rounded-3xl blur-2xl opacity-30" />
-          
-          <div className="relative bg-slate-800/80 border border-slate-700/50 rounded-3xl p-6 sm:p-8 md:p-12 backdrop-blur-sm">
-            {/* Popular badge */}
-            <div className="absolute -top-3 sm:-top-4 left-1/2 -translate-x-1/2">
-              <div className="px-3 sm:px-4 py-1.5 sm:py-2 bg-gradient-to-r from-blue-600 to-purple-600 rounded-full text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 sm:gap-2">
-                <Star className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                MELHOR VALOR
-              </div>
-            </div>
-            
-            <div className="text-center mb-6 sm:mb-8 pt-2">
-              <div className="flex items-baseline justify-center gap-2 mb-2">
-                <span className="text-5xl sm:text-6xl md:text-7xl font-bold bg-gradient-to-r from-blue-400 to-purple-400 bg-clip-text text-transparent">
-                  €5.00
-                </span>
-              </div>
-              <p className="text-slate-400 text-sm sm:text-base md:text-lg">Pagamento único • Acesso Vitalício</p>
-            </div>
-            
-            {/* Features */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 mb-6 sm:mb-8">
-              {features.map((feature, i) => (
-                <motion.div
-                  key={i}
-                  initial={{ opacity: 0, x: -20 }}
-                  whileInView={{ opacity: 1, x: 0 }}
-                  viewport={{ once: true }}
-                  transition={{ delay: i * 0.1 }}
-                  className="flex items-center gap-2 sm:gap-3"
-                >
-                  <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-gradient-to-r from-blue-600/20 to-purple-600/20 flex items-center justify-center flex-shrink-0">
-                    <feature.icon className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-blue-400" />
-                  </div>
-                  <span className="text-slate-300 text-sm sm:text-base">{feature.text}</span>
                 </motion.div>
               ))}
             </div>
-            
-            {/* CTA Button */}
-            <motion.button
-              onClick={openCheckout}
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
-              className="block w-full"
+
+            {/* Enterprise CTA Card */}
+            <motion.div
+              initial={{ opacity: 0, y: 30 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ duration: 0.8 }}
+              className="max-w-3xl mx-auto"
             >
-              <div className="relative group">
-                <motion.div
-                  className="absolute -inset-1 bg-gradient-to-r from-blue-600 to-purple-600 rounded-xl blur opacity-60 group-hover:opacity-100 transition-opacity"
-                  animate={{ opacity: [0.4, 0.7, 0.4] }}
-                  transition={{ duration: 2, repeat: Infinity }}
-                />
-                <div className="relative px-6 sm:px-8 py-4 sm:py-5 bg-gradient-to-r from-blue-600 to-purple-600 rounded-xl text-white font-bold text-base sm:text-lg md:text-xl flex items-center justify-center gap-2 sm:gap-3 touch-manipulation cursor-pointer">
-                  <Sparkles className="w-5 h-5 sm:w-6 sm:h-6" />
-                  <span className="text-center">Obter os 4.300+ Workflows</span>
-                  <ChevronRight className="w-5 h-5 sm:w-6 sm:h-6 group-hover:translate-x-1 transition-transform hidden sm:block" />
+              <div className="glass neon-border rounded-2xl p-6 sm:p-8 text-center">
+                <h3 className="text-2xl sm:text-3xl font-bold text-white mb-2">{t("enterprise.ctaTitle")}</h3>
+                <p className="text-slate-400 mb-6">{t("enterprise.ctaSubtitle")}</p>
+                <Badge className="bg-amber-500/20 text-amber-400 border-amber-500/30 px-4 py-1.5 text-xs sm:text-sm font-medium mb-6 inline-flex items-center gap-2">
+                  <Clock className="w-3.5 h-3.5" />
+                  {t("enterprise.status")}
+                </Badge>
+                <div className="mt-4">
+                  <Button
+                    size="lg"
+                    className="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold rounded-xl px-8 min-h-[44px]"
+                    onClick={() => window.open("mailto:support@nextrustx.com", "_blank")}
+                  >
+                    <Mail className="mr-2 h-4 w-4" />
+                    {t("enterprise.contactBtn")}
+                  </Button>
                 </div>
               </div>
-            </motion.button>
-            
-            {/* Note */}
-            <p className="mt-4 sm:mt-6 text-center text-slate-400 text-xs sm:text-sm flex items-center justify-center gap-2 flex-wrap">
-              <Download className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-              <span>Acesso instantâneo via Google Drive. Ficheiros .json prontos para importação.</span>
-            </p>
+            </motion.div>
           </div>
-        </motion.div>
-      </div>
-    </section>
-  )
-}
+        </section>
 
-// ============ VIDEO SECTION ============
-function VideoSection() {
-  const [isPlaying, setIsPlaying] = useState(false)
-  
-  return (
-    <section className="relative py-16 sm:py-24 px-4">
-      <div className="max-w-4xl mx-auto">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.8 }}
-          className="text-center mb-8 sm:mb-12"
-        >
-          <span className="text-cyan-400 text-xs sm:text-sm font-medium tracking-widest uppercase mb-3 sm:mb-4 block">
-            Veja em Ação
-          </span>
-          <h2 className="text-3xl md:text-5xl font-bold text-white mb-4">
-            Inovação e Produtividade
-          </h2>
-        </motion.div>
-        
-        <motion.div
-          initial={{ opacity: 0, y: 30 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.8 }}
-          className="relative rounded-2xl overflow-hidden border border-slate-700/50"
-        >
-          <div className="aspect-video bg-slate-800 relative">
-            <video
-              className="w-full h-full object-cover"
-              controls
-              poster="/logo.jpg"
+        {/* Gradient separator */}
+        <div className="gradient-line max-w-5xl mx-auto" />
+
+        {/* ==================== BLOCK 3: NEXTRUSTX ACADEMY ==================== */}
+        <section id="academy" className="w-full py-16 md:py-24 bg-[#060B18]">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            {/* Section Header */}
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ duration: 0.8 }}
+              className="text-center mb-12"
             >
-              <source src="/demo.mp4" type="video/mp4" />
-              Your browser does not support the video tag.
-            </video>
-          </div>
-        </motion.div>
-      </div>
-    </section>
-  )
-}
-
-// ============ MODAL COMPONENT ============
-interface ModalProps {
-  isOpen: boolean
-  onClose: () => void
-  title: string
-  children: React.ReactNode
-}
-
-function Modal({ isOpen, onClose, title, children }: ModalProps) {
-  useEffect(() => {
-    if (isOpen) {
-      document.body.style.overflow = 'hidden'
-    } else {
-      document.body.style.overflow = 'unset'
-    }
-    return () => {
-      document.body.style.overflow = 'unset'
-    }
-  }, [isOpen])
-  
-  return (
-    <AnimatePresence>
-      {isOpen && (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          className="fixed inset-0 z-50 flex items-center justify-center p-4"
-          onClick={onClose}
-        >
-          <div className="absolute inset-0 bg-black/80 backdrop-blur-sm" />
-          
-          <motion.div
-            initial={{ opacity: 0, scale: 0.95, y: 20 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95, y: 20 }}
-            transition={{ duration: 0.2 }}
-            className="relative w-full max-w-3xl max-h-[85vh] overflow-y-auto bg-slate-800 border border-slate-700 rounded-2xl shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="sticky top-0 bg-slate-800 border-b border-slate-700 p-6 flex items-center justify-between">
-              <h2 className="text-2xl font-bold text-white">{title}</h2>
-              <button
-                onClick={onClose}
-                className="p-2 hover:bg-slate-700 rounded-lg transition-colors"
-              >
-                <X className="w-5 h-5 text-slate-400" />
-              </button>
-            </div>
-            <div className="p-6">
-              {children}
-            </div>
-          </motion.div>
-        </motion.div>
-      )}
-    </AnimatePresence>
-  )
-}
-
-// ============ TERMS MODAL ============
-function TermsModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
-  return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Termos e Condições">
-      <div className="prose prose-invert max-w-none">
-        <div className="space-y-6 text-slate-300">
-          {/* Company Info Box */}
-          <div className="p-4 bg-blue-500/10 border border-blue-500/30 rounded-lg mb-6">
-            <h4 className="text-white font-bold mb-2 flex items-center gap-2">
-              <Building2 className="w-5 h-5 text-blue-400" />
-              Informações da Empresa
-            </h4>
-            <div className="text-sm space-y-1">
-              <p><strong>Empresa:</strong> IAHub360 Ltd</p>
-              <p><strong>Número de Registro:</strong> 16626733</p>
-              <p><strong>Endereço:</strong> 124-128 City Road, EC1V 2NX, London, UK</p>
-              <p><strong>Email:</strong> support@nextrustx.com</p>
-              <p className="mt-2 pt-2 border-t border-slate-600"><strong>Representação Brasil (NexTrustX):</strong> CNPJ 65.764.339/0001-00</p>
-            </div>
-          </div>
-
-          <section>
-            <h3 className="text-xl font-bold text-white mb-3">1. Aceitação dos Termos</h3>
-            <p>
-              Ao aceder e adquirir a biblioteca de workflows NexTrustX Flow, concorda em ficar vinculado a estes Termos e Condições. 
-              Se não concordar com qualquer parte destes termos, não deve prosseguir com a compra.
-            </p>
-          </section>
-          
-          <section>
-            <h3 className="text-xl font-bold text-white mb-3">2. Descrição do Produto</h3>
-            <p>
-              O NexTrustX Flow fornece acesso a uma biblioteca privada de templates de workflows n8n em formato JSON. 
-              O produto inclui mais de 4.300 workflows de automação pré-construídos, projetados para várias aplicações empresariais, 
-              entregues através de acesso seguro ao Google Drive.
-            </p>
-            <p className="mt-2">
-              <strong>Atividades da Empresa:</strong> Desenvolvimento de software empresarial e doméstico, atividades de consultoria em tecnologia da informação, processamento de dados, hospedagem e atividades relacionadas, outras atividades de pesquisa e desenvolvimento experimental em ciências naturais e engenharia.
-            </p>
-          </section>
-          
-          <section>
-            <h3 className="text-xl font-bold text-white mb-3">3. Licença e Direitos de Uso</h3>
-            <p>
-              Após a compra, recebe uma licença não exclusiva e intransferível para:
-            </p>
-            <ul className="list-disc pl-6 mt-2 space-y-2">
-              <li>Descarregar e usar os templates de workflow para fins pessoais ou empresariais</li>
-              <li>Modificar e personalizar workflows de acordo com as suas necessidades</li>
-              <li>Usar workflows em instâncias n8n ilimitadas sob o seu controlo</li>
-            </ul>
-            <p className="mt-3">
-              <strong>NÃO pode:</strong>
-            </p>
-            <ul className="list-disc pl-6 mt-2 space-y-2">
-              <li>Redistribuir, revender ou partilhar os ficheiros de workflow</li>
-              <li>Incluir workflows em produtos ou serviços concorrentes</li>
-              <li>Remover ou alterar quaisquer avisos de propriedade</li>
-            </ul>
-          </section>
-          
-          <section>
-            <h3 className="text-xl font-bold text-white mb-3">4. Propriedade Intelectual</h3>
-            <p>
-              Todos os templates de workflow, documentação e materiais associados são propriedade intelectual da IAHub360 Ltd. 
-              Os workflows são fornecidos para seu uso, mas permanecem propriedade da IAHub360 Ltd.
-            </p>
-          </section>
-          
-          <section>
-            <h3 className="text-xl font-bold text-white mb-3">5. Isenção de Garantias</h3>
-            <p>
-              Os workflows são fornecidos "como estão", sem garantia de qualquer tipo, expressa ou implícita. 
-              A IAHub360 Ltd não garante que os workflows irão satisfazer os seus requisitos específicos ou funcionar sem erros. 
-              Os utilizadores são responsáveis por testar os workflows nos seus próprios ambientes antes do uso em produção.
-            </p>
-          </section>
-          
-          <section>
-            <h3 className="text-xl font-bold text-white mb-3">6. Limitação de Responsabilidade</h3>
-            <p>
-              A IAHub360 Ltd não será responsável por quaisquer danos diretos, indiretos, incidentais, especiais ou consequentes 
-              decorrentes do uso ou incapacidade de usar os templates de workflow. Em nenhum caso a nossa responsabilidade total 
-              excederá o valor pago pelo produto.
-            </p>
-          </section>
-          
-          <section>
-            <h3 className="text-xl font-bold text-white mb-3">7. Atualizações e Modificações</h3>
-            <p>
-              A IAHub360 Ltd reserva-se o direito de atualizar, modificar ou descontinuar qualquer workflow ou o próprio serviço 
-              a qualquer momento. O acesso vitalício inclui acesso a quaisquer atualizações e adições futuras à biblioteca.
-            </p>
-          </section>
-          
-          <section>
-            <h3 className="text-xl font-bold text-white mb-3">8. Lei Aplicável</h3>
-            <p>
-              Estes Termos serão regidos e interpretados de acordo com as leis de Inglaterra e País de Gales. 
-              Quaisquer disputas estarão sujeitas à jurisdição exclusiva dos tribunais de Inglaterra e País de Gales.
-            </p>
-          </section>
-          
-          <section>
-            <h3 className="text-xl font-bold text-white mb-3">9. Representação no Brasil</h3>
-            <p>
-              No Brasil, a marca NexTrustX é operada através do CNPJ 65.764.339/0001-00, atuando como representante local 
-              da IAHub360 Ltd para questões relacionadas com o produto NexTrustX Flow.
-            </p>
-          </section>
-          
-          <section>
-            <h3 className="text-xl font-bold text-white mb-3">10. Informações de Contacto</h3>
-            <div className="mt-4 p-4 bg-slate-700/50 rounded-lg space-y-3">
-              <div>
-                <p className="font-bold text-white">IAHub360 Ltd (Reino Unido)</p>
-                <p>Número de Registro: 16626733</p>
-                <p>Endereço: 124-128 City Road, EC1V 2NX, London, UK</p>
-                <p>Email: support@nextrustx.com</p>
-              </div>
-              <div className="pt-3 border-t border-slate-600">
-                <p className="font-bold text-white">NexTrustX Brasil</p>
-                <p>CNPJ: 65.764.339/0001-00</p>
-              </div>
-            </div>
-          </section>
-          
-          <div className="mt-8 pt-6 border-t border-slate-700">
-            <p className="text-sm text-slate-500">
-              Última atualização: {new Date().toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' })}
-            </p>
-          </div>
-        </div>
-      </div>
-    </Modal>
-  )
-}
-
-// ============ REFUND POLICY MODAL ============
-function RefundPolicyModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
-  return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Política de Reembolso">
-      <div className="prose prose-invert max-w-none">
-        <div className="space-y-6 text-slate-300">
-          {/* Important Notice */}
-          <div className="p-4 bg-amber-500/10 border border-amber-500/30 rounded-lg mb-6">
-            <p className="text-amber-300 font-medium flex items-start gap-2">
-              <Shield className="w-5 h-5 flex-shrink-0 mt-0.5" />
-              <span>
-                <strong>Aviso Importante:</strong> Devido à natureza digital deste produto com acesso instantâneo, 
-                todas as vendas são finais e não reembolsáveis.
-              </span>
-            </p>
-          </div>
-
-          {/* Company Info Box */}
-          <div className="p-4 bg-blue-500/10 border border-blue-500/30 rounded-lg mb-6">
-            <h4 className="text-white font-bold mb-2 flex items-center gap-2">
-              <Building2 className="w-5 h-5 text-blue-400" />
-              Informações da Empresa
-            </h4>
-            <div className="text-sm space-y-1">
-              <p><strong>Empresa:</strong> IAHub360 Ltd</p>
-              <p><strong>Número de Registro:</strong> 16626733</p>
-              <p><strong>Endereço:</strong> 124-128 City Road, EC1V 2NX, London, UK</p>
-              <p><strong>Email:</strong> support@nextrustx.com</p>
-              <p className="mt-2 pt-2 border-t border-slate-600"><strong>Representação Brasil (NexTrustX):</strong> CNPJ 65.764.339/0001-00</p>
-            </div>
-          </div>
-          
-          <section>
-            <h3 className="text-xl font-bold text-white mb-3">1. Política de Produtos Digitais</h3>
-            <p>
-              O NexTrustX Flow é um produto digital constituído por templates de workflows entregues eletronicamente via 
-              Google Drive. Devido à natureza dos bens digitais onde o acesso é concedido imediatamente após a compra, 
-              não podemos oferecer reembolsos assim que o produto tiver sido acedido ou descarregado.
-            </p>
-            <p className="mt-2">
-              <strong>Base Legal:</strong> De acordo com o Código de Defesa do Consumidor (Brasil - Lei 8.078/90) e a legislação 
-              de proteção ao consumidor do Reino Unido (Consumer Rights Act 2015), o direito de arrependimento não se aplica 
-              a conteúdos digitais fornecidos por meio não material quando a execução tiver início com o expresso consentimento 
-              do consumidor e com o conhecimento de que perderá o direito de desistência.
-            </p>
-          </section>
-          
-          <section>
-            <h3 className="text-xl font-bold text-white mb-3">2. Por Que Não Há Reembolsos?</h3>
-            <p>
-              Produtos digitais não podem ser "devolvidos" no sentido tradicional. Assim que tem acesso à 
-              biblioteca de workflows, recebeu o valor completo do produto. Esta política ajuda a proteger 
-              a nossa propriedade intelectual e previne abuso do nosso conteúdo digital.
-            </p>
-            <p className="mt-2">
-              O acesso instantâneo através do Google Drive permite que os clientes utilizem imediatamente os mais de 4.300 
-              workflows, inviabilizando qualquer forma de "devolução" do produto.
-            </p>
-          </section>
-          
-          <section>
-            <h3 className="text-xl font-bold text-white mb-3">3. O Que Pode Fazer Antes da Compra</h3>
-            <p>
-              Encorajamos que:
-            </p>
-            <ul className="list-disc pl-6 mt-2 space-y-2">
-              <li>Reveja toda a informação e descrições do produto nesta página</li>
-              <li>Entre em contacto connosco com quaisquer perguntas antes de comprar</li>
-              <li>Certifique-se que o seu ambiente n8n cumpre os requisitos para usar estes workflows</li>
-              <li>Verifique a compatibilidade com a sua versão do n8n</li>
-            </ul>
-          </section>
-          
-          <section>
-            <h3 className="text-xl font-bold text-white mb-3">4. Circunstâncias Excecionais</h3>
-            <p>
-              Em casos raros onde problemas técnicos impedem completamente o acesso ao produto (não relacionados com o 
-              ambiente ou configuração do utilizador), poderemos considerar resoluções alternativas caso a caso. 
-              Por favor contacte a nossa equipa de suporte dentro de 48 horas após a compra se experimentar tais problemas.
-            </p>
-            <p className="mt-2">
-              <strong>Problemas considerados para análise:</strong>
-            </p>
-            <ul className="list-disc pl-6 mt-2 space-y-2">
-              <li>Falha no sistema de entrega do Google Drive</li>
-              <li>Link de acesso inativo ou corrompido</li>
-              <li>Ficheiros danificados no momento da entrega</li>
-            </ul>
-          </section>
-          
-          <section>
-            <h3 className="text-xl font-bold text-white mb-3">5. Suporte e Assistência</h3>
-            <p>
-              Embora não ofereçamos reembolsos, estamos comprometidos em garantir que pode usar os workflows com sucesso:
-            </p>
-            <ul className="list-disc pl-6 mt-2 space-y-2">
-              <li>Suporte por email para questões técnicas</li>
-              <li>Atualizações e adições regulares à biblioteca de workflows</li>
-              <li>Documentação clara para implementação dos workflows</li>
-              <li>Comunidade de utilizadores para troca de experiências</li>
-            </ul>
-          </section>
-          
-          <section>
-            <h3 className="text-xl font-bold text-white mb-3">6. Direitos do Consumidor</h3>
-            <p>
-              Nada nesta política afeta os seus direitos estatutários ao abrigo das leis de proteção ao consumidor aplicáveis. 
-              Se acredita que houve uma violação material do contrato ou representação enganosa, por favor contacte-nos 
-              para discutir o assunto.
-            </p>
-            <p className="mt-2">
-              <strong>Legislação Aplicável:</strong>
-            </p>
-            <ul className="list-disc pl-6 mt-2 space-y-2">
-              <li>Reino Unido: Consumer Rights Act 2015</li>
-              <li>Brasil: Código de Defesa do Consumidor (Lei 8.078/90)</li>
-              <li>União Europeia: Diretiva 2011/83/UE (Direitos dos Consumidores)</li>
-            </ul>
-          </section>
-          
-          <section>
-            <h3 className="text-xl font-bold text-white mb-3">7. Contacte-nos</h3>
-            <p>
-              Se tem perguntas ou precisa de assistência, por favor contacte-nos:
-            </p>
-            <div className="mt-4 p-4 bg-slate-700/50 rounded-lg space-y-3">
-              <div>
-                <p className="font-bold text-white">IAHub360 Ltd (Reino Unido)</p>
-                <p>Número de Registro: 16626733</p>
-                <p>Endereço: 124-128 City Road, EC1V 2NX, London, UK</p>
-                <p>Email: support@nextrustx.com</p>
-                <p>Tempo de Resposta: 24-48 horas</p>
-              </div>
-              <div className="pt-3 border-t border-slate-600">
-                <p className="font-bold text-white">NexTrustX Brasil</p>
-                <p>CNPJ: 65.764.339/0001-00</p>
-              </div>
-            </div>
-          </section>
-          
-          <div className="mt-8 pt-6 border-t border-slate-700">
-            <p className="text-sm text-slate-500">
-              Última atualização: {new Date().toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' })}
-            </p>
-          </div>
-        </div>
-      </div>
-    </Modal>
-  )
-}
-
-// ============ FOOTER ============
-function Footer() {
-  const [showTerms, setShowTerms] = useState(false)
-  const [showRefund, setShowRefund] = useState(false)
-  
-  return (
-    <>
-      <footer className="relative bg-slate-900/50 border-t border-slate-800 py-12 px-4 mt-auto">
-        <div className="max-w-6xl mx-auto">
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-8 mb-8">
-            {/* Company Info */}
-            <div>
-              <div className="flex items-center gap-3 mb-4">
-                <div className="w-10 h-10 relative">
-                  <Image
-                    src="/logo.jpg"
-                    alt="NexTrustX Logo"
-                    fill
-                    className="rounded-full"
-                  />
-                </div>
-                <div>
-                  <h3 className="font-bold text-white">NexTrustX Flow</h3>
-                  <p className="text-xs text-slate-500">by IAHub360 Ltd</p>
-                </div>
-              </div>
-              <p className="text-slate-400 text-sm">
-                O Maior Arsenal de Automação n8n
+              <Badge className="bg-amber-500/20 text-amber-400 border-amber-500/30 px-4 py-1.5 text-xs sm:text-sm font-medium mb-4">
+                {t("academy.badge")}
+              </Badge>
+              <h2 className="text-3xl font-bold tracking-tight sm:text-4xl md:text-5xl mb-4">
+                <span className="bg-gradient-to-r from-amber-400 to-white bg-clip-text text-transparent">{t("academy.title")}</span>
+              </h2>
+              <p className="mx-auto max-w-3xl text-center text-slate-400 md:text-lg leading-relaxed">
+                {t("academy.description")}
               </p>
+              <Badge className="mt-4 bg-amber-500/20 text-amber-400 border-amber-500/30 px-3 py-1 text-xs font-medium inline-flex items-center gap-2">
+                <Clock className="w-3.5 h-3.5" />
+                {t("academy.status")}
+              </Badge>
+            </motion.div>
+
+            {/* 4 Features Grid */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 mb-12">
+              {[
+                { icon: Star, title: t("academy.features.masterclass"), desc: "" },
+                { icon: Users, title: t("academy.features.workshops"), desc: "" },
+                { icon: Shield, title: t("academy.features.certification"), desc: "" },
+                { icon: Globe, title: t("academy.features.community"), desc: "" },
+              ].map((feat, index) => (
+                <motion.div
+                  key={feat.title}
+                  initial={{ opacity: 0, y: 30 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true }}
+                  transition={{ delay: index * 0.1, duration: 0.6 }}
+                  whileHover={{ y: -4 }}
+                  className="group"
+                >
+                  <div className="glass glass-hover rounded-2xl p-6 text-center h-full">
+                    <div className="w-14 h-14 rounded-full bg-amber-500/10 flex items-center justify-center mx-auto mb-4">
+                      <feat.icon className="w-7 h-7 text-amber-400" />
+                    </div>
+                    <h3 className="text-base font-bold text-white">{feat.title}</h3>
+                  </div>
+                </motion.div>
+              ))}
             </div>
-            
-            {/* Contact */}
-            <div>
-              <h4 className="font-bold text-white mb-4">Contacto</h4>
-              <div className="space-y-2 text-sm text-slate-400">
-                <a href="mailto:support@nextrustx.com" className="flex items-center gap-2 hover:text-blue-400 transition-colors">
-                  <Mail className="w-4 h-4" />
-                  support@nextrustx.com
-                </a>
-                <div className="flex items-start gap-2">
-                  <MapPin className="w-4 h-4 mt-0.5 flex-shrink-0" />
-                  <span>124-128 City Road, EC1V 2NX, London, UK</span>
-                </div>
-              </div>
-            </div>
-            
-            {/* Resources */}
-            <div>
-              <h4 className="font-bold text-white mb-4">Recursos</h4>
-              <div className="space-y-2">
-                <a 
-                  href="https://nexflowx.tech"
+
+            {/* Academy CTA (disabled) */}
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ duration: 0.8 }}
+              className="max-w-md mx-auto text-center"
+            >
+              <Button
+                size="lg"
+                disabled
+                className="border-white/10 text-slate-500 rounded-xl px-8 min-h-[44px] cursor-not-allowed w-full"
+                variant="outline"
+              >
+                <Lock className="mr-2 h-4 w-4" />
+                {t("academy.ctaBtn")}
+              </Button>
+              <p className="mt-3 text-slate-500 text-xs sm:text-sm">{t("academy.ctaSub")}</p>
+            </motion.div>
+          </div>
+        </section>
+
+        {/* ==================== CTA SECTION ==================== */}
+        <section className="w-full py-16 md:py-24 bg-gradient-to-br from-emerald-950/50 via-[#060B18] to-purple-950/30">
+          <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8 text-center">
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ duration: 0.8 }}
+            >
+              <h2 className="text-3xl font-bold tracking-tight sm:text-4xl md:text-5xl mb-4">
+                <span className="bg-gradient-to-r from-emerald-400 to-purple-400 bg-clip-text text-transparent">{t("cta.title")}</span>
+              </h2>
+              <p className="text-slate-400 md:text-lg mb-8 max-w-2xl mx-auto">
+                {t("cta.subtitle")}
+              </p>
+              <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 justify-center">
+                <Button
+                  size="lg"
+                  variant="outline"
+                  className="border-emerald-600/50 text-emerald-400 hover:bg-emerald-600/10 hover:text-emerald-300 rounded-xl px-8 min-h-[44px]"
+                  onClick={() => window.open("mailto:support@nextrustx.com", "_blank")}
+                >
+                  <Mail className="mr-2 h-4 w-4" />
+                  {t("cta.btnConsultation")}
+                </Button>
+                <a
+                  href={STRIPE_URL}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex items-center gap-2 text-sm text-slate-400 hover:text-blue-400 transition-colors"
+                  className="inline-flex items-center justify-center bg-emerald-600 hover:bg-emerald-500 text-white font-semibold rounded-xl px-8 min-h-[44px] transition-all duration-200"
+                  style={{ boxShadow: "0 0 20px rgba(16, 185, 129, 0.3)" }}
                 >
-                  <Globe className="w-4 h-4" />
-                  Casos de Uso Reais
-                  <ExternalLink className="w-3 h-3" />
+                  <CreditCard className="mr-2 h-4 w-4" />
+                  {t("cta.btnLibrary")}
                 </a>
               </div>
+            </motion.div>
+          </div>
+        </section>
+      </main>
+
+      {/* ==================== FOOTER ==================== */}
+      <footer className="mt-auto border-t border-white/5 bg-[#060B18]">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-12 md:py-16">
+          {/* 4 Column Grid */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 sm:gap-10 mb-12">
+            {/* Brand */}
+            <div className="sm:col-span-2 lg:col-span-1">
+              <div className="flex items-center gap-2 mb-4">
+                <Image src="/logo.jpg" alt="NexTrustX" width={28} height={28} className="rounded-full" />
+                <span className="text-base font-bold">NexTrustX</span>
+              </div>
+              <p className="text-sm text-slate-400 leading-relaxed mb-3">
+                {t("footer.description")}
+              </p>
+              <p className="text-xs text-slate-500">{t("footer.powered")}</p>
             </div>
-            
-            {/* Legal */}
+
+            {/* Solutions */}
             <div>
-              <h4 className="font-bold text-white mb-4">Legal</h4>
-              <div className="space-y-2">
-                <button 
-                  onClick={() => setShowTerms(true)}
-                  className="flex items-center gap-2 text-sm text-slate-400 hover:text-blue-400 transition-colors"
-                >
-                  <FileText className="w-4 h-4" />
-                  Termos e Condições
-                </button>
-                <button 
-                  onClick={() => setShowRefund(true)}
-                  className="flex items-center gap-2 text-sm text-slate-400 hover:text-blue-400 transition-colors"
-                >
-                  <RefreshCw className="w-4 h-4" />
-                  Política de Reembolso
-                </button>
-              </div>
+              <h4 className="text-sm font-semibold text-white mb-4">{t("footer.solutions")}</h4>
+              <ul className="space-y-2">
+                {navLinks.map((link) => (
+                  <li key={link.target}>
+                    <button
+                      onClick={() => scrollToSection(link.target)}
+                      className="text-sm text-slate-400 hover:text-emerald-400 transition-colors min-h-[44px] flex items-center"
+                    >
+                      {link.label}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            {/* Technology */}
+            <div>
+              <h4 className="text-sm font-semibold text-white mb-4">{t("footer.technology")}</h4>
+              <ul className="space-y-2">
+                {["n8n", "OpenAI", "LangChain", "PostgreSQL"].map((tech) => (
+                  <li key={tech}>
+                    <span className="text-sm text-slate-400">{tech}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            {/* Contact */}
+            <div>
+              <h4 className="text-sm font-semibold text-white mb-4">{t("footer.contact")}</h4>
+              <ul className="space-y-3">
+                <li>
+                  <a
+                    href="mailto:support@nextrustx.com"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center gap-2 text-sm text-slate-400 hover:text-emerald-400 transition-colors min-h-[44px]"
+                  >
+                    <Mail className="w-4 h-4 text-emerald-400 flex-shrink-0" />
+                    {t("footer.email")}
+                  </a>
+                </li>
+                <li className="flex items-start gap-2 text-sm text-slate-400 min-h-[44px]">
+                  <MapPin className="w-4 h-4 text-emerald-400 flex-shrink-0 mt-0.5" />
+                  {t("footer.locations")}
+                </li>
+              </ul>
             </div>
           </div>
-          
-          {/* Company Details */}
-          <div className="border-t border-slate-800 pt-8">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs text-slate-500">
-              <div className="flex items-center gap-2">
-                <Building2 className="w-4 h-4" />
-                <span>IAHub360 Ltd (Nº de Registro: 16626733)</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <Building2 className="w-4 h-4" />
-                <span>NexTrustX Brasil (CNPJ: 65.764.339/0001-00)</span>
-              </div>
-            </div>
-          </div>
-          
-          {/* Copyright */}
-          <div className="mt-8 text-center text-xs text-slate-600">
-            <p>© {new Date().getFullYear()} IAHub360 Ltd. All rights reserved.</p>
-            <p className="mt-1">
-              n8n is a registered trademark of n8n GmbH. NexTrustX Flow is an independent product and is not affiliated with or endorsed by n8n GmbH.
+
+          {/* Bottom Bar */}
+          <div className="gradient-line mb-6" />
+          <div className="text-center space-y-4">
+            <p className="text-xs text-slate-500">
+              {t("footer.copyright").replace("{year}", new Date().getFullYear().toString())}
             </p>
+            <div className="flex items-center justify-center gap-4 sm:gap-6">
+              <button
+                onClick={() => setActiveModal("terms")}
+                className="text-xs text-slate-400 hover:text-emerald-400 transition-colors min-h-[44px] flex items-center"
+              >
+                {t("footer.terms")}
+              </button>
+              <button
+                onClick={() => setActiveModal("privacy")}
+                className="text-xs text-slate-400 hover:text-emerald-400 transition-colors min-h-[44px] flex items-center"
+              >
+                {t("footer.privacy")}
+              </button>
+              <button
+                onClick={() => setActiveModal("refund")}
+                className="text-xs text-slate-400 hover:text-emerald-400 transition-colors min-h-[44px] flex items-center"
+              >
+                {t("footer.refund")}
+              </button>
+            </div>
+            {/* Legal text */}
+            <div className="pt-4 border-t border-white/5 space-y-1">
+              <p className="text-[10px] sm:text-xs text-slate-600">{t("footer.legal1")}</p>
+              <p className="text-[10px] sm:text-xs text-slate-600">{t("footer.legal2")}</p>
+              <p className="text-[10px] sm:text-xs text-slate-600">{t("footer.legal3")}</p>
+            </div>
           </div>
         </div>
       </footer>
-      
-      <TermsModal isOpen={showTerms} onClose={() => setShowTerms(false)} />
-      <RefundPolicyModal isOpen={showRefund} onClose={() => setShowRefund(false)} />
-    </>
-  )
-}
 
-// ============ MAIN PAGE ============
-export default function Home() {
-  const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
+      {/* ==================== MODALS ==================== */}
 
-  const openCheckout = useCallback(() => setIsCheckoutOpen(true), []);
-  const closeCheckout = useCallback(() => setIsCheckoutOpen(false), []);
+      {/* ---- REFUND MODAL ---- */}
+      <AnimatePresence>
+        {activeModal === "refund" && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[60] flex items-start justify-center p-4 pt-8 pb-8 bg-black/60 backdrop-blur-sm overflow-y-auto"
+            onClick={() => setActiveModal(null)}
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.9, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.9, y: 20 }}
+              transition={{ duration: 0.3 }}
+              className="glass neon-border rounded-2xl p-6 sm:p-8 max-w-3xl w-full my-auto custom-scrollbar max-h-[85vh] overflow-y-auto"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Header */}
+              <div className="flex items-center justify-between mb-6 sticky top-0 bg-[#060B18]/90 backdrop-blur-sm py-2 -mx-2 px-2 rounded-lg z-10">
+                <h2 className="text-xl sm:text-2xl font-bold text-white">{t("refund.title")}</h2>
+                <button
+                  onClick={() => setActiveModal(null)}
+                  className="p-2 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg hover:bg-white/5 text-slate-400 hover:text-white transition-colors"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
 
-  return (
-    <StripeCheckoutContext.Provider value={{ isOpen: isCheckoutOpen, openCheckout, closeCheckout }}>
-      <main className="relative min-h-screen flex flex-col bg-[#0F172A]">
-        <AnimatedNodesBackground />
-        
-        <div className="relative z-10 flex-1">
-          <HeroSection />
-          <EcosystemSection />
-          <UseCasesSection />
-          <VideoSection />
-          <PricingSection />
-        </div>
-        
-        <Footer />
-        
-        {/* Stripe Checkout Modal */}
-        <StripeCheckoutModal isOpen={isCheckoutOpen} onClose={closeCheckout} />
-      </main>
-    </StripeCheckoutContext.Provider>
+              <p className="text-xs text-slate-500 mb-6">{t("refund.lastUpdated")} June 2025</p>
+
+              {/* Warning */}
+              <div className="bg-amber-500/10 border border-amber-500/20 rounded-xl p-4 mb-8">
+                <p className="text-sm text-amber-400 font-medium">{t("refund.warning")}</p>
+              </div>
+
+              {/* Company Info Box */}
+              <div className="bg-white/5 rounded-xl p-4 mb-8 border border-white/5">
+                <h3 className="text-sm font-semibold text-emerald-400 mb-3">{t("refund.companyInfo")}</h3>
+                <div className="space-y-2 text-sm">
+                  <div className="flex gap-2">
+                    <span className="text-slate-500 min-w-[120px]">{t("terms.company")}:</span>
+                    <span className="text-white">{t("terms.companyName")}</span>
+                  </div>
+                  <div className="flex gap-2">
+                    <span className="text-slate-500 min-w-[120px]">{t("terms.regNumber")}:</span>
+                    <span className="text-white">{t("terms.regValue")}</span>
+                  </div>
+                  <div className="flex gap-2">
+                    <span className="text-slate-500 min-w-[120px]">{t("terms.address")}:</span>
+                    <span className="text-white">{t("terms.addressValue")}</span>
+                  </div>
+                  <div className="flex gap-2">
+                    <span className="text-slate-500 min-w-[120px]">{t("terms.emailField")}:</span>
+                    <span className="text-emerald-400">{t("terms.emailValue")}</span>
+                  </div>
+                  <div className="flex gap-2">
+                    <span className="text-slate-500 min-w-[120px]">{t("terms.brazilRep")}:</span>
+                    <span className="text-white">{t("terms.cnpjValue")}</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Refund Sections */}
+              <div className="space-y-6 text-sm text-slate-300 leading-relaxed">
+                {/* Section 1 */}
+                <div>
+                  <h3 className="text-base font-semibold text-white mb-2">{t("refund.s1")}</h3>
+                  <p>{t("refund.s1t")}</p>
+                  <p className="mt-2 text-xs text-slate-500 italic">{t("refund.s1legal")}</p>
+                </div>
+
+                {/* Section 2 */}
+                <div>
+                  <h3 className="text-base font-semibold text-white mb-2">{t("refund.s2")}</h3>
+                  <p>{t("refund.s2t")}</p>
+                  <p className="mt-2">{t("refund.s2p")}</p>
+                </div>
+
+                {/* Section 3 */}
+                <div>
+                  <h3 className="text-base font-semibold text-white mb-2">{t("refund.s3")}</h3>
+                  <p>{t("refund.s3t")}</p>
+                  <ul className="space-y-1 ml-4 mt-2">
+                    {Array.isArray(t("refund.s3items")) ? (t("refund.s3items") as string[]).map((item: string, i: number) => (
+                      <li key={i} className="flex items-start gap-2">
+                        <CheckCircle className="w-4 h-4 text-emerald-400 mt-0.5 flex-shrink-0" />
+                        <span>{item}</span>
+                      </li>
+                    )) : null}
+                  </ul>
+                </div>
+
+                {/* Section 4 */}
+                <div>
+                  <h3 className="text-base font-semibold text-white mb-2">{t("refund.s4")}</h3>
+                  <p>{t("refund.s4t")}</p>
+                  <ul className="space-y-1 ml-4 mt-2">
+                    {Array.isArray(t("refund.s4items")) ? (t("refund.s4items") as string[]).map((item: string, i: number) => (
+                      <li key={i} className="flex items-start gap-2">
+                        <CheckCircle className="w-4 h-4 text-emerald-400 mt-0.5 flex-shrink-0" />
+                        <span>{item}</span>
+                      </li>
+                    )) : null}
+                  </ul>
+                </div>
+
+                {/* Section 5 */}
+                <div>
+                  <h3 className="text-base font-semibold text-white mb-2">{t("refund.s5")}</h3>
+                  <p>{t("refund.s5t")}</p>
+                  <ul className="space-y-1 ml-4 mt-2">
+                    {Array.isArray(t("refund.s5items")) ? (t("refund.s5items") as string[]).map((item: string, i: number) => (
+                      <li key={i} className="flex items-start gap-2">
+                        <CheckCircle className="w-4 h-4 text-emerald-400 mt-0.5 flex-shrink-0" />
+                        <span>{item}</span>
+                      </li>
+                    )) : null}
+                  </ul>
+                </div>
+
+                {/* Section 6 */}
+                <div>
+                  <h3 className="text-base font-semibold text-white mb-2">{t("refund.s6")}</h3>
+                  <p>{t("refund.s6t")}</p>
+                  <h4 className="text-sm font-medium text-slate-400 mb-2 mt-3">{t("refund.s6laws")}</h4>
+                  <ul className="space-y-1 ml-4">
+                    <li className="flex items-start gap-2">
+                      <CheckCircle className="w-4 h-4 text-emerald-400 mt-0.5 flex-shrink-0" />
+                      <span>{t("refund.s6l1")}</span>
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <CheckCircle className="w-4 h-4 text-emerald-400 mt-0.5 flex-shrink-0" />
+                      <span>{t("refund.s6l2")}</span>
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <CheckCircle className="w-4 h-4 text-emerald-400 mt-0.5 flex-shrink-0" />
+                      <span>{t("refund.s6l3")}</span>
+                    </li>
+                  </ul>
+                </div>
+
+                {/* Section 7 - Contact */}
+                <div>
+                  <h3 className="text-base font-semibold text-white mb-2">{t("refund.s7")}</h3>
+                  <p className="mb-3">{t("refund.s7t")}</p>
+                  <div className="bg-white/5 rounded-xl p-4 border border-white/5 space-y-2 text-sm">
+                    <div className="flex gap-2">
+                      <span className="text-slate-500 min-w-[120px]">{t("terms.company")}:</span>
+                      <span className="text-white">{t("refund.s7company")}</span>
+                    </div>
+                    <div className="flex gap-2">
+                      <span className="text-slate-500 min-w-[120px]">{t("terms.regNumber")}:</span>
+                      <span className="text-white">{t("refund.s7reg")}</span>
+                    </div>
+                    <div className="flex gap-2">
+                      <span className="text-slate-500 min-w-[120px]">{t("terms.address")}:</span>
+                      <span className="text-white">{t("refund.s7address")}</span>
+                    </div>
+                    <div className="flex gap-2">
+                      <span className="text-slate-500 min-w-[120px]">{t("terms.emailField")}:</span>
+                      <span className="text-emerald-400">{t("refund.s7email")}</span>
+                    </div>
+                    <div className="flex gap-2">
+                      <span className="text-slate-500 min-w-[120px]">{t("refund.s7response")}:</span>
+                      <span className="text-white">{t("refund.s7responsetime")}</span>
+                    </div>
+                    <div className="flex gap-2">
+                      <span className="text-slate-500 min-w-[120px]">{t("terms.brazilRep")}:</span>
+                      <span className="text-white">{t("refund.s7brazil")}</span>
+                    </div>
+                    <div className="flex gap-2">
+                      <span className="text-slate-500 min-w-[120px]">{t("refund.s7cnpj")}:</span>
+                      <span className="text-white">{t("refund.s7cnpjvalue")}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* ---- TERMS MODAL ---- */}
+      <AnimatePresence>
+        {activeModal === "terms" && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[60] flex items-start justify-center p-4 pt-8 pb-8 bg-black/60 backdrop-blur-sm overflow-y-auto"
+            onClick={() => setActiveModal(null)}
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.9, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.9, y: 20 }}
+              transition={{ duration: 0.3 }}
+              className="glass neon-border rounded-2xl p-6 sm:p-8 max-w-3xl w-full my-auto custom-scrollbar max-h-[85vh] overflow-y-auto"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between mb-6 sticky top-0 bg-[#060B18]/90 backdrop-blur-sm py-2 -mx-2 px-2 rounded-lg z-10">
+                <h2 className="text-xl sm:text-2xl font-bold text-white">{t("terms.title")}</h2>
+                <button
+                  onClick={() => setActiveModal(null)}
+                  className="p-2 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg hover:bg-white/5 text-slate-400 hover:text-white transition-colors"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <p className="text-xs text-slate-500 mb-6">{t("terms.lastUpdated")} June 2025</p>
+
+              {/* Company Info Box */}
+              <div className="bg-white/5 rounded-xl p-4 mb-8 border border-white/5">
+                <h3 className="text-sm font-semibold text-emerald-400 mb-3">{t("terms.companyInfo")}</h3>
+                <div className="space-y-2 text-sm">
+                  <div className="flex gap-2">
+                    <span className="text-slate-500 min-w-[120px]">{t("terms.company")}:</span>
+                    <span className="text-white">{t("terms.companyName")}</span>
+                  </div>
+                  <div className="flex gap-2">
+                    <span className="text-slate-500 min-w-[120px]">{t("terms.regNumber")}:</span>
+                    <span className="text-white">{t("terms.regValue")}</span>
+                  </div>
+                  <div className="flex gap-2">
+                    <span className="text-slate-500 min-w-[120px]">{t("terms.address")}:</span>
+                    <span className="text-white">{t("terms.addressValue")}</span>
+                  </div>
+                  <div className="flex gap-2">
+                    <span className="text-slate-500 min-w-[120px]">{t("terms.emailField")}:</span>
+                    <span className="text-emerald-400">{t("terms.emailValue")}</span>
+                  </div>
+                  <div className="flex gap-2">
+                    <span className="text-slate-500 min-w-[120px]">{t("terms.brazilRep")}:</span>
+                    <span className="text-white">{t("terms.cnpjValue")}</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Terms Sections */}
+              <div className="space-y-6 text-sm text-slate-300 leading-relaxed">
+                <div>
+                  <h3 className="text-base font-semibold text-white mb-2">{t("terms.s1")}</h3>
+                  <p>{t("terms.s1t")}</p>
+                </div>
+
+                <div>
+                  <h3 className="text-base font-semibold text-white mb-2">{t("terms.s2")}</h3>
+                  <p>{t("terms.s2t")}</p>
+                </div>
+
+                <div>
+                  <h3 className="text-base font-semibold text-white mb-2">{t("terms.s3")}</h3>
+                  <p className="mb-2">{t("terms.s3p")}</p>
+                  <ul className="space-y-1 ml-4">
+                    {Array.isArray(t("terms.s3items")) ? (t("terms.s3items") as string[]).map((item: string, i: number) => (
+                      <li key={i} className="flex items-start gap-2">
+                        <CheckCircle className="w-4 h-4 text-emerald-400 mt-0.5 flex-shrink-0" />
+                        <span>{item}</span>
+                      </li>
+                    )) : null}
+                  </ul>
+                  <p className="mt-3 text-red-400 font-medium">{t("terms.s3n")}</p>
+                  <ul className="space-y-1 ml-4">
+                    {Array.isArray(t("terms.s3nitems")) ? (t("terms.s3nitems") as string[]).map((item: string, i: number) => (
+                      <li key={i} className="flex items-start gap-2">
+                        <X className="w-4 h-4 text-red-400 mt-0.5 flex-shrink-0" />
+                        <span>{item}</span>
+                      </li>
+                    )) : null}
+                  </ul>
+                </div>
+
+                <div>
+                  <h3 className="text-base font-semibold text-white mb-2">{t("terms.s4")}</h3>
+                  <p>{t("terms.s4t")}</p>
+                </div>
+
+                <div>
+                  <h3 className="text-base font-semibold text-white mb-2">{t("terms.s5")}</h3>
+                  <p className="mb-2">{t("terms.s5t")}</p>
+                  <ul className="space-y-2 ml-4">
+                    <li className="flex items-start gap-2">
+                      <CreditCard className="w-4 h-4 text-emerald-400 mt-0.5 flex-shrink-0" />
+                      <span>{t("terms.s5stripe")}</span>
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <Lock className="w-4 h-4 text-emerald-400 mt-0.5 flex-shrink-0" />
+                      <span>{t("terms.s5transak")}</span>
+                    </li>
+                  </ul>
+                </div>
+
+                <div>
+                  <h3 className="text-base font-semibold text-white mb-2">{t("terms.s6")}</h3>
+                  <p className="text-red-400 font-semibold mb-2">{t("terms.s6header")}</p>
+                  <p className="mb-2">{t("terms.s6t")}</p>
+                  <p className="text-xs text-slate-500 mb-1">{t("terms.s6legal")}</p>
+                  <p className="text-xs text-slate-500">{t("terms.s6crypto")}</p>
+                </div>
+
+                <div>
+                  <h3 className="text-base font-semibold text-white mb-2">{t("terms.s7")}</h3>
+                  <p>{t("terms.s7t")}</p>
+                </div>
+
+                <div>
+                  <h3 className="text-base font-semibold text-white mb-2">{t("terms.s8")}</h3>
+                  <p>{t("terms.s8t")}</p>
+                </div>
+
+                <div>
+                  <h3 className="text-base font-semibold text-white mb-2">{t("terms.s9")}</h3>
+                  <p>{t("terms.s9t")}</p>
+                </div>
+
+                <div>
+                  <h3 className="text-base font-semibold text-white mb-2">{t("terms.s10")}</h3>
+                  <p>{t("terms.s10t")}</p>
+                </div>
+
+                <div>
+                  <h3 className="text-base font-semibold text-white mb-2">{t("terms.s11")}</h3>
+                  <p>{t("terms.s11t")}</p>
+                </div>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* ---- PRIVACY MODAL ---- */}
+      <AnimatePresence>
+        {activeModal === "privacy" && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[60] flex items-start justify-center p-4 pt-8 pb-8 bg-black/60 backdrop-blur-sm overflow-y-auto"
+            onClick={() => setActiveModal(null)}
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.9, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.9, y: 20 }}
+              transition={{ duration: 0.3 }}
+              className="glass neon-border rounded-2xl p-6 sm:p-8 max-w-3xl w-full my-auto custom-scrollbar max-h-[85vh] overflow-y-auto"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between mb-6 sticky top-0 bg-[#060B18]/90 backdrop-blur-sm py-2 -mx-2 px-2 rounded-lg z-10">
+                <h2 className="text-xl sm:text-2xl font-bold text-white">{t("privacy.title")}</h2>
+                <button
+                  onClick={() => setActiveModal(null)}
+                  className="p-2 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg hover:bg-white/5 text-slate-400 hover:text-white transition-colors"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <p className="text-xs text-slate-500 mb-6">{t("privacy.lastUpdated")} June 2025</p>
+
+              {/* Company Info Box */}
+              <div className="bg-white/5 rounded-xl p-4 mb-8 border border-white/5">
+                <h3 className="text-sm font-semibold text-emerald-400 mb-3">{t("privacy.companyInfo")}</h3>
+                <div className="space-y-2 text-sm">
+                  <div className="flex gap-2">
+                    <span className="text-slate-500 min-w-[120px]">{t("terms.company")}:</span>
+                    <span className="text-white">{t("terms.companyName")}</span>
+                  </div>
+                  <div className="flex gap-2">
+                    <span className="text-slate-500 min-w-[120px]">{t("terms.regNumber")}:</span>
+                    <span className="text-white">{t("terms.regValue")}</span>
+                  </div>
+                  <div className="flex gap-2">
+                    <span className="text-slate-500 min-w-[120px]">{t("terms.address")}:</span>
+                    <span className="text-white">{t("terms.addressValue")}</span>
+                  </div>
+                  <div className="flex gap-2">
+                    <span className="text-slate-500 min-w-[120px]">{t("terms.emailField")}:</span>
+                    <span className="text-emerald-400">{t("terms.emailValue")}</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Privacy Sections */}
+              <div className="space-y-6 text-sm text-slate-300 leading-relaxed">
+                <div>
+                  <h3 className="text-base font-semibold text-white mb-2">{t("privacy.s1")}</h3>
+                  <p>{t("privacy.s1t")}</p>
+                </div>
+
+                <div>
+                  <h3 className="text-base font-semibold text-white mb-2">{t("privacy.s2")}</h3>
+                  <h4 className="text-sm font-medium text-slate-400 mb-2">{t("privacy.s2personal")}</h4>
+                  <ul className="space-y-1 ml-4 mb-3">
+                    {Array.isArray(t("privacy.s2pitems")) ? (t("privacy.s2pitems") as string[]).map((item: string, i: number) => (
+                      <li key={i} className="flex items-start gap-2">
+                        <CheckCircle className="w-4 h-4 text-emerald-400 mt-0.5 flex-shrink-0" />
+                        <span>{item}</span>
+                      </li>
+                    )) : null}
+                  </ul>
+                  <h4 className="text-sm font-medium text-slate-400 mb-2">{t("privacy.s2usage")}</h4>
+                  <ul className="space-y-1 ml-4">
+                    {Array.isArray(t("privacy.s2uitems")) ? (t("privacy.s2uitems") as string[]).map((item: string, i: number) => (
+                      <li key={i} className="flex items-start gap-2">
+                        <CheckCircle className="w-4 h-4 text-emerald-400 mt-0.5 flex-shrink-0" />
+                        <span>{item}</span>
+                      </li>
+                    )) : null}
+                  </ul>
+                </div>
+
+                <div>
+                  <h3 className="text-base font-semibold text-white mb-2">{t("privacy.s3")}</h3>
+                  <ul className="space-y-1 ml-4">
+                    {Array.isArray(t("privacy.s3items")) ? (t("privacy.s3items") as string[]).map((item: string, i: number) => (
+                      <li key={i} className="flex items-start gap-2">
+                        <CheckCircle className="w-4 h-4 text-emerald-400 mt-0.5 flex-shrink-0" />
+                        <span>{item}</span>
+                      </li>
+                    )) : null}
+                  </ul>
+                </div>
+
+                <div>
+                  <h3 className="text-base font-semibold text-white mb-2">{t("privacy.s4")}</h3>
+                  <p className="mb-2">{t("privacy.s4t")}</p>
+                  <ul className="space-y-1 ml-4">
+                    {Array.isArray(t("privacy.s4items")) ? (t("privacy.s4items") as string[]).map((item: string, i: number) => (
+                      <li key={i} className="flex items-start gap-2">
+                        <CheckCircle className="w-4 h-4 text-emerald-400 mt-0.5 flex-shrink-0" />
+                        <span>{item}</span>
+                      </li>
+                    )) : null}
+                  </ul>
+                </div>
+
+                <div>
+                  <h3 className="text-base font-semibold text-white mb-2">{t("privacy.s5")}</h3>
+                  <p>{t("privacy.s5t")}</p>
+                </div>
+
+                <div>
+                  <h3 className="text-base font-semibold text-white mb-2">{t("privacy.s6")}</h3>
+                  <ul className="space-y-1 ml-4">
+                    {Array.isArray(t("privacy.s6items")) ? (t("privacy.s6items") as string[]).map((item: string, i: number) => (
+                      <li key={i} className="flex items-start gap-2">
+                        <CheckCircle className="w-4 h-4 text-emerald-400 mt-0.5 flex-shrink-0" />
+                        <span>{item}</span>
+                      </li>
+                    )) : null}
+                  </ul>
+                </div>
+
+                <div>
+                  <h3 className="text-base font-semibold text-white mb-2">{t("privacy.s7")}</h3>
+                  <p>{t("privacy.s7t")}</p>
+                </div>
+
+                <div>
+                  <h3 className="text-base font-semibold text-white mb-2">{t("privacy.s8")}</h3>
+                  <p>{t("privacy.s8t")}</p>
+                </div>
+
+                <div>
+                  <h3 className="text-base font-semibold text-white mb-2">{t("privacy.s9")}</h3>
+                  <p>{t("privacy.s9t")}</p>
+                </div>
+
+                <div>
+                  <h3 className="text-base font-semibold text-white mb-2">{t("privacy.s10")}</h3>
+                  <p>{t("privacy.s10t")}</p>
+                </div>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+    </div>
   )
 }
